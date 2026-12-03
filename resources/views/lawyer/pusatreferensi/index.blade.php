@@ -56,6 +56,13 @@
                     <i class='bx bx-cog'></i>
                     <span>Pengaturan akun</span>
                 </a>
+                <form action="{{ route('lawyer.logout') }}" method="POST" style="margin-top:6px;">
+                    @csrf
+                    <button type="submit" class="nav-item" style="background:none;border:none;cursor:pointer;width:100%;text-align:left;color:#dc2626;">
+                        <i class='bx bx-log-out'></i>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -81,7 +88,7 @@
                     </button>
                     <div class="user-profile">
                         <div class="avatar">
-                            <img src="{{ asset($lawyer['photo_path'] ?? 'images/lawyer-default.png') }}" alt="{{ $lawyer['full_name'] }}">
+                            <img src="{{ $lawyer['photo_url'] ?? asset($lawyer['photo_path'] ?? 'images/lawyers/ketut.jpeg') }}" alt="{{ $lawyer['full_name'] }}">
                         </div>
                         <div class="user-info">
                             <span class="user-name">{{ $lawyer['full_name'] }}</span>
@@ -99,6 +106,13 @@
                     <div class="alert alert-success">
                         <i class='bx bx-check-circle'></i>
                         <span>{{ session('success') }}</span>
+                    </div>
+                @endif
+
+                @if (session('error'))
+                    <div class="alert alert-danger">
+                        <i class='bx bx-error-circle'></i>
+                        <span>{{ session('error') }}</span>
                     </div>
                 @endif
 
@@ -201,9 +215,9 @@
                                             @endif
                                         </td>
                                         <td class="col-action">
-                                            <button type="button" class="btn-icon" title="Opsi Dokumen">
-                                                <i class='bx bx-dots-vertical-rounded'></i>
-                                            </button>
+                                            <a href="{{ $doc['download_url'] ?? '#' }}" class="btn-icon" title="Unduh Dokumen" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">
+                                                <i class='bx bx-download'></i>
+                                            </a>
                                         </td>
                                     </tr>
                                 @empty
@@ -218,7 +232,7 @@
                     </div>
 
                     <div class="table-pagination">
-                        <p>Menampilkan <strong>1–{{ $documents->count() }}</strong> dari <strong>28</strong> dokumen</p>
+                        <p>Menampilkan <strong>1–{{ $documents->count() }}</strong> dari <strong>{{ $documents->count() }}</strong> dokumen</p>
                         <div class="pagination-controls">
                             <button type="button" class="page-btn"><i class='bx bx-chevron-left'></i></button>
                             <button type="button" class="page-btn active">1</button>
@@ -245,9 +259,9 @@
                 @csrf
                 <div class="modal-body">
                     <div class="form-group">
-                        <label for="booking_id">Case ID / Perkara</label>
-                        <select id="booking_id" name="booking_id" required>
-                            <option value="">-- Pilih Perkara --</option>
+                        <label for="booking_id">Case ID / Perkara (Opsional)</label>
+                        <select id="booking_id" name="booking_id">
+                            <option value="">-- Tidak ditautkan ke perkara --</option>
                             @foreach ($availableCases as $case)
                                 <option value="{{ $case['booking_id'] }}">{{ $case['case_code'] }} - {{ $case['title'] }}</option>
                             @endforeach
@@ -260,7 +274,7 @@
                             <option value="Sengketa Tanah">Sengketa Tanah</option>
                             <option value="Perjanjian Kontrak">Perjanjian Kontrak</option>
                             <option value="Gugatan Perkara">Gugatan Perkara</option>
-                            <option value="Sengketa Waris">Sengketa Waris</option>
+                            <option value="Undang-Undang">Undang-Undang</option>
                             <option value="Lainnya">Lainnya</option>
                         </select>
                     </div>
@@ -271,8 +285,8 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="pdf_document">Pilih File (PDF, DOCX, XLSX - Maks 10MB)</label>
-                        <input type="file" id="pdf_document" name="pdf_document" accept=".pdf,.doc,.docx,.xls,.xlsx" required>
+                        <label for="pdf_document">Pilih File (PDF, DOC, DOCX - Maks 10MB)</label>
+                        <input type="file" id="pdf_document" name="pdf_document" accept=".pdf,.doc,.docx" required>
                     </div>
                 </div>
 

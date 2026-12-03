@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (showingText) {
             showingText.textContent = visible > 0
-                ? `Menampilkan 1–${visible} dari 32 artikel`
+                ? `Menampilkan 1–${visible} dari ${rows.length} artikel`
                 : 'Tidak ada artikel yang sesuai filter';
         }
     }
@@ -96,6 +96,15 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById(id)?.addEventListener('click', () => {
             previewModal?.classList.remove('show');
             document.body.classList.remove('modal-open');
+        });
+    });
+
+    document.querySelectorAll('.delete-article-form').forEach(form => {
+        form.addEventListener('submit', function (e) {
+            const msg = this.getAttribute('data-confirm') || 'Hapus artikel ini?';
+            if (!confirm(msg)) {
+                e.preventDefault();
+            }
         });
     });
 
@@ -158,12 +167,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const scheduledDateGroup = document.getElementById('scheduledDateGroup');
     const scheduledDateInput = document.getElementById('scheduled_date');
 
+    function syncScheduledDateVisibility() {
+        if (!publishModeSelect || !scheduledDateGroup) return;
+        const isScheduled = publishModeSelect.value === 'schedule';
+        scheduledDateGroup.style.display = isScheduled ? 'block' : 'none';
+        if (scheduledDateInput) scheduledDateInput.required = isScheduled;
+    }
+
     if (publishModeSelect && scheduledDateGroup) {
-        publishModeSelect.addEventListener('change', function () {
-            const isScheduled = this.value === 'schedule';
-            scheduledDateGroup.style.display = isScheduled ? 'block' : 'none';
-            if (scheduledDateInput) scheduledDateInput.required = isScheduled;
-        });
+        publishModeSelect.addEventListener('change', syncScheduledDateVisibility);
+        syncScheduledDateVisibility();
     }
 
     // Simpan Draf vs Publikasikan Artikel
@@ -175,6 +188,9 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btnPublishArticle')?.addEventListener('click', () => {
         syncEditorContent();
         if (actionTypeInput) actionTypeInput.value = 'publish';
+    });
+    document.getElementById('createArticleForm')?.addEventListener('submit', () => {
+        syncEditorContent();
     });
 
     // Unggah & Drag-and-Drop Sampul Artikel

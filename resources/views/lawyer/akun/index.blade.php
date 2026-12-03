@@ -55,6 +55,13 @@
                     <i class='bx bx-cog'></i>
                     <span>Pengaturan akun</span>
                 </a>
+                <form action="{{ route('lawyer.logout') }}" method="POST" style="margin-top:6px;">
+                    @csrf
+                    <button type="submit" class="nav-item" style="background:none;border:none;cursor:pointer;width:100%;text-align:left;color:#dc2626;">
+                        <i class='bx bx-log-out'></i>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -80,8 +87,7 @@
                     </button>
                     <div class="user-profile">
                         <div class="avatar">
-                            {{-- Tempat asset foto profil lawyer milikmu --}}
-                            <img src="{{ asset($lawyer['photo_path'] ?? 'images/lawyer-default.png') }}" alt="{{ $lawyer['full_name'] }}">
+                            <img src="{{ $lawyer['photo_url'] ?? asset($lawyer['photo_path'] ?? 'images/lawyers/ketut.jpeg') }}" alt="{{ $lawyer['full_name'] }}">
                         </div>
                         <div class="user-info">
                             <span class="user-name">{{ $lawyer['full_name'] }}</span>
@@ -109,6 +115,13 @@
                         </div>
                     @endif
 
+                    @if (session('error'))
+                        <div class="alert alert-danger">
+                            <i class='bx bx-error-circle'></i>
+                            <span>{{ session('error') }}</span>
+                        </div>
+                    @endif
+
                     @if ($errors->any())
                         <div class="alert alert-danger">
                             <i class='bx bx-error-circle'></i>
@@ -132,7 +145,7 @@
 
                             <!-- Foto Profil -->
                             <div class="profile-photo-section">
-                                <img src="{{ asset($lawyer['photo_path'] ?? 'images/lawyer-default.png') }}" alt="{{ $lawyer['full_name'] }}" class="profile-large" id="avatarPreview">
+                                <img src="{{ $lawyer['photo_url'] ?? asset($lawyer['photo_path'] ?? 'images/lawyers/ketut.jpeg') }}" alt="{{ $lawyer['full_name'] }}" class="profile-large" id="avatarPreview">
                                 <div class="photo-actions">
                                     <div class="action-buttons">
                                         <input type="file" name="avatar" id="avatarInput" accept="image/jpeg,image/png,image/webp" hidden>
@@ -152,13 +165,28 @@
 
                                 <div class="form-group">
                                     <label for="email">Email</label>
-                                    <input type="email" id="email" name="email" value="{{ old('email', $lawyer['email']) }}" required>
+                                    <input type="email" id="email" name="email" value="{{ old('email', $lawyer['email']) }}" readonly>
                                 </div>
 
                                 <div class="form-group">
                                     <label for="phone">Nomor Telepon</label>
                                     <input type="text" id="phone" name="phone" value="{{ old('phone', $lawyer['phone']) }}">
                                 </div>
+
+                                <div class="form-group">
+                                    <label for="region">Wilayah Praktik</label>
+                                    <input type="text" id="region" name="region" value="{{ old('region', $lawyer['region'] ?? '') }}">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="linkedin_url">URL LinkedIn</label>
+                                    <input type="text" id="linkedin_url" name="linkedin_url" value="{{ old('linkedin_url', $lawyer['linkedin_url'] ?? '') }}" placeholder="https://linkedin.com/in/...">
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-top:12px;">
+                                <label for="self_description">Rekam Jejak / Deskripsi Singkat</label>
+                                <textarea id="self_description" name="self_description" rows="3" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:inherit;font-size:14px;">{{ old('self_description', $lawyer['self_description'] ?? '') }}</textarea>
                             </div>
                         </div>
 

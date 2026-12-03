@@ -2,125 +2,86 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\LbhApiException;
+use App\Services\LbhApiService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class LawyerJadwalController extends Controller
 {
-    public function index()
+    public function __construct(protected LbhApiService $api)
     {
-        $lawyer = session('lawyer_user', [
-            'lawyer_id'  => 3,
-            'role_name'  => 'Lawyer',
-            'full_name'  => 'Adv. Adi Pratama',
-            'photo_path' => 'images/lawyer-adi.png',
-        ]);
+    }
 
-        // Tanggal hari ini (default aktif di panel detail kanan)
+    public function index(): View
+    {
+        $sessionLawyer = session('lawyer_user', session('user', []));
+        $lawyer = array_merge([
+            'lawyer_id'  => null,
+            'role_name'  => 'Advokat',
+            'full_name'  => 'Advokat KSP',
+            'photo_url'  => asset('images/lawyers/ketut.jpeg'),
+            'photo_path' => 'images/lawyers/ketut.jpeg',
+        ], is_array($sessionLawyer) ? $sessionLawyer : []);
+
+        if (empty($lawyer['photo_url'])) {
+            $lawyer['photo_url'] = asset('images/lawyers/ketut.jpeg');
+        }
+
         $todayDate = Carbon::now('Asia/Jakarta')->format('Y-m-d');
 
-        // Simulasi data tabel SCHEDULE_CALENDAR sesuai ERD
-        $schedules = [
-            [
-                'calendar_id'      => 1,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'date'             => '2026-10-01',
-                'event_title'      => 'Sidang Perdana Pemeriksaan Berkas',
-                'event_type'       => 'Sidang',
-                'agenda_label'     => 'Sidang Perdana',
-                'short_sub'        => 'CASE-001',
-                'case_code'        => 'CASE-001',
-                'start_time'       => '2026-10-01 09:00:00',
-                'end_time'         => '2026-10-01 11:00:00',
-                'start_time_label' => '09:00',
-                'end_time_label'   => '11:00',
-                'location'         => 'Pengadilan Negeri Surabaya',
-                'description'      => 'Pembacaan surat gugatan dan pemeriksaan legal standing para pihak.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 2,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'date'             => '2026-10-03',
-                'event_title'      => 'Konsultasi Awal Klien Budi Santoso',
-                'event_type'       => 'Konsultasi',
-                'agenda_label'     => 'Konsultasi Klien',
-                'short_sub'        => 'Budi Santoso',
-                'case_code'        => 'CASE-004',
-                'start_time'       => '2026-10-03 14:00:00',
-                'end_time'         => '2026-10-03 15:30:00',
-                'start_time_label' => '14:00',
-                'end_time_label'   => '15:30',
-                'location'         => 'Kantor KSP & Partners',
-                'description'      => 'Peninjauan kronologi sengketa dan kelengkapan sertifikat tanah.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 3,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'date'             => '2026-10-20',
-                'event_title'      => 'Sidang Pemeriksaan Saksi',
-                'event_type'       => 'Sidang',
-                'agenda_label'     => 'Sidang Pemeriksaan',
-                'short_sub'        => 'CASE-001',
-                'case_code'        => 'CASE-001',
-                'start_time'       => '2026-10-20 09:00:00',
-                'end_time'         => '2026-10-20 11:00:00',
-                'start_time_label' => '09:00',
-                'end_time_label'   => '11:00',
-                'location'         => 'Pengadilan Negeri',
-                'description'      => 'Harap membawa seluruh dokumen pendukung dan salinan bukti yang diperlukan.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 4,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'date'             => '2026-10-20',
-                'event_title'      => 'Konsultasi dengan Klien',
-                'event_type'       => 'Konsultasi',
-                'agenda_label'     => 'Konsultasi Lanjutan',
-                'short_sub'        => 'CV Maju Mandiri',
-                'case_code'        => 'CASE-008',
-                'start_time'       => '2026-10-20 13:00:00',
-                'end_time'         => '2026-10-20 14:00:00',
-                'start_time_label' => '13:00',
-                'end_time_label'   => '14:00',
-                'location'         => 'Kantor',
-                'description'      => 'Evaluasi draf perjanjian perdamaian bersama perwakilan CV Maju Mandiri.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 5,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'date'             => '2026-11-24',
-                'event_title'      => 'Koordinasi Persiapan Sidang',
-                'event_type'       => 'Internal',
-                'agenda_label'     => 'Rapat Internal Tim',
-                'short_sub'        => 'CASE-001',
-                'case_code'        => 'CASE-001',
-                'start_time'       => '2026-11-24 10:00:00',
-                'end_time'         => '2026-11-24 12:00:00',
-                'start_time_label' => '10:00',
-                'end_time_label'   => '12:00',
-                'location'         => 'Ruang Rapat Utama KSP',
-                'description'      => 'Koordinasi internal tim untuk menyusun strategi dan kelengkapan berkas sidang.',
-                'calendar_status'  => 'scheduled',
-            ],
-        ];
+        $query = ['limit' => 100];
+        if (!empty($lawyer['profile_id'])) {
+            $query['lawyer_id'] = (string) $lawyer['profile_id'];
+        } elseif (!empty($lawyer['lawyer_id'])) {
+            $query['lawyer_id'] = (string) $lawyer['lawyer_id'];
+        }
 
-        // Gabungkan jadwal baru yang disimpan sementara di session saat testing tanpa DB
-        $sessionSchedules = session('lawyer_custom_schedules', []);
-        $schedules = array_merge($schedules, $sessionSchedules);
+        $rawSchedules = $this->api->getData('/schedules', $query, true, []);
+        $schedules = [];
+
+        if (is_array($rawSchedules)) {
+            foreach ($rawSchedules as $sch) {
+                if (!is_array($sch)) {
+                    continue;
+                }
+                $start = !empty($sch['start_time'])
+                    ? Carbon::parse((string) $sch['start_time'])->timezone('Asia/Jakarta')
+                    : Carbon::now('Asia/Jakarta');
+                $end = !empty($sch['end_time'])
+                    ? Carbon::parse((string) $sch['end_time'])->timezone('Asia/Jakarta')
+                    : $start->copy()->addHour();
+
+                $rawType = (string) ($sch['event_type'] ?? 'Konsultasi');
+                $normalizedType = $this->normalizeEventType($rawType);
+                $title = (string) ($sch['event_title'] ?: ($normalizedType . ' — ' . ($sch['location'] ?? 'KSP')));
+
+                $schedules[] = [
+                    'calendar_id'      => (string) ($sch['id'] ?? ''),
+                    'lawyer_id'        => (string) ($sch['lawyer_id'] ?? ''),
+                    'date'             => $start->format('Y-m-d'),
+                    'event_title'      => $title,
+                    'event_type'       => $normalizedType,
+                    'agenda_label'     => $rawType !== '' ? $rawType : $normalizedType,
+                    'short_sub'        => (string) ($sch['case_code'] ?: ($sch['location'] ?: $normalizedType)),
+                    'case_code'        => (string) ($sch['case_code'] ?: '-'),
+                    'start_time'       => $start->format('Y-m-d H:i:s'),
+                    'end_time'         => $end->format('Y-m-d H:i:s'),
+                    'start_time_label' => $start->format('H:i'),
+                    'end_time_label'   => $end->format('H:i'),
+                    'location'         => (string) ($sch['location'] ?: 'Kantor KSP & Partners'),
+                    'description'      => (string) ($sch['description'] ?: ($sch['notes'] ?: 'Tidak ada catatan tambahan.')),
+                    'calendar_status'  => strtolower((string) ($sch['status'] ?? 'scheduled')),
+                ];
+            }
+        }
 
         return view('lawyer.jadwal.index', compact('lawyer', 'schedules', 'todayDate'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'event_title'       => ['required', 'string', 'max:255'],
@@ -130,37 +91,56 @@ class LawyerJadwalController extends Controller
             'start_time'        => ['required', 'string'],
             'end_time'          => ['required', 'string'],
             'location'          => ['nullable', 'string', 'max:255'],
-            'description'       => ['nullable', 'string'],
+            'description'       => ['nullable', 'string', 'max:2000'],
+        ], [
+            'event_title.required'   => 'Nama kegiatan wajib diisi.',
+            'schedule_date.required' => 'Tanggal jadwal wajib diisi.',
+            'start_time.required'    => 'Waktu mulai wajib diisi.',
+            'end_time.required'      => 'Waktu selesai wajib diisi.',
         ]);
 
         $finalEventType = $validated['event_type'] === 'Lainnya' && !empty($validated['custom_event_type'])
-            ? $validated['custom_event_type']
-            : $validated['event_type'];
+            ? trim((string) $validated['custom_event_type'])
+            : (string) $validated['event_type'];
 
-        // Simulasi penyimpanan ke tabel SCHEDULE_CALENDAR sesuai ERD
-        $newSchedule = [
-            'calendar_id'      => rand(100, 999),
-            'admin_id'         => 1,
-            'lawyer_id'        => session('lawyer_user.lawyer_id', 3),
-            'date'             => $validated['schedule_date'],
-            'event_title'      => $validated['event_title'],
-            'event_type'       => in_array($finalEventType, ['Sidang', 'Mediasi', 'Konsultasi', 'Internal']) ? $finalEventType : 'Lainnya',
-            'agenda_label'     => $finalEventType,
-            'short_sub'        => $validated['location'] ?: $finalEventType,
-            'case_code'        => '-',
-            'start_time'       => "{$validated['schedule_date']} {$validated['start_time']}:00",
-            'end_time'         => "{$validated['schedule_date']} {$validated['end_time']}:00",
-            'start_time_label' => $validated['start_time'],
-            'end_time_label'   => $validated['end_time'],
-            'location'         => $validated['location'] ?: 'Kantor KSP & Partners',
-            'description'      => $validated['description'] ?: 'Tidak ada catatan tambahan.',
-            'calendar_status'  => 'scheduled',
-        ];
+        $startTimeUtc = Carbon::parse($validated['schedule_date'] . ' ' . $validated['start_time'] . ':00', 'Asia/Jakarta')
+            ->utc()
+            ->format('Y-m-d\TH:i:s.000\Z');
+        $endTimeUtc = Carbon::parse($validated['schedule_date'] . ' ' . $validated['end_time'] . ':00', 'Asia/Jakarta')
+            ->utc()
+            ->format('Y-m-d\TH:i:s.000\Z');
 
-        $existing = session('lawyer_custom_schedules', []);
-        $existing[] = $newSchedule;
-        session(['lawyer_custom_schedules' => $existing]);
+        $payload = array_filter([
+            'start_time'  => $startTimeUtc,
+            'end_time'    => $endTimeUtc,
+            'event_title' => $validated['event_title'],
+            'event_type'  => $finalEventType,
+            'location'    => $validated['location'] ?? 'Kantor KSP & Partners',
+            'description' => $validated['description'] ?? null,
+            'notes'       => $validated['description'] ?? null,
+            'status'      => 'SCHEDULED',
+        ], static fn ($v) => $v !== null && $v !== '');
 
-        return back()->with('success', "Jadwal \"{$validated['event_title']}\" berhasil ditambahkan.");
+        try {
+            $response = $this->api->post('/schedules', $payload);
+            return back()->with('success', $response['message'] ?? "Jadwal \"{$validated['event_title']}\" berhasil ditambahkan.");
+        } catch (LbhApiException $e) {
+            return back()
+                ->withInput()
+                ->withErrors($e->toValidationErrors())
+                ->with('error', $e->friendlyMessage());
+        }
+    }
+
+    protected function normalizeEventType(string $raw): string
+    {
+        $upper = strtoupper(trim($raw));
+        return match ($upper) {
+            'HEARING', 'SIDANG' => 'Sidang',
+            'MEDIATION', 'MEDIASI' => 'Mediasi',
+            'CONSULTATION', 'KONSULTASI' => 'Konsultasi',
+            'INTERNAL_MEETING', 'INTERNAL' => 'Internal',
+            default => in_array($raw, ['Sidang', 'Mediasi', 'Konsultasi', 'Internal'], true) ? $raw : 'Lainnya',
+        };
     }
 }

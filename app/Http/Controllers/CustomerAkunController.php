@@ -2,25 +2,53 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\LbhApiException;
+use App\Services\LbhApiService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class CustomerAkunController extends Controller
 {
-    public function index()
+    public function __construct(protected LbhApiService $api)
     {
-        // Simulasi data dari tabel CUSTOMER sesuai ERD
-        $customer = session('customer_user', [
-            'customer_id'    => 1,
-            'full_name'      => 'Alfito Pratama',
-            'email'          => 'alfito.pratama@email.com',
-            'password_hash'  => 'password123',
-            'account_status' => 'active',
-            'created_at'     => '2026-10-15 09:00:00',
-        ]);
+    }
 
-        // Nomor telepon diambil dari data BOOKING terbaru milik customer (karena kolom phone ada di tabel BOOKING)
-        $latestBookingPhone = session('customer_phone', '+62 812-3456-7890');
-        $avatarUrl = session('customer_avatar', null);
+    public function index(): View
+    {
+        $sessionCustomer = session('customer_user', session('user', []));
+        $profile = $this->api->getData('/customers/me', [], true, []);
+
+        if (is_array($profile) && !empty($profile)) {
+            $email = $profile['user']['email'] ?? ($sessionCustomer['email'] ?? '');
+            $photoUrl = $this->api->assetUrl($profile['photo_url'] ?? null);
+
+            $customer = array_merge($sessionCustomer, [
+                'customer_id'  => $profile['id'] ?? ($sessionCustomer['customer_id'] ?? null),
+                'full_name'    => $profile['full_name'] ?? ($sessionCustomer['full_name'] ?? 'Klien'),
+                'email'        => $email,
+                'phone_number' => $profile['phone_number'] ?? '',
+                'address'      => $profile['address'] ?? '',
+                'nik_masked'   => $profile['nik_masked'] ?? '',
+                'photo_url'    => $photoUrl,
+            ]);
+
+            session([
+                'customer_user' => $customer,
+                'user'          => array_merge(session('user', []), [
+                    'full_name'    => $customer['full_name'],
+                    'phone_number' => $customer['phone_number'],
+                    'address'      => $customer['address'],
+                    'photo_url'    => $photoUrl,
+                ]),
+            ]);
+        } else {
+            $customer = $sessionCustomer;
+            $photoUrl = $customer['photo_url'] ?? null;
+        }
+
+        $latestBookingPhone = $customer['phone_number'] ?? ($customer['phone'] ?? '');
+        $avatarUrl = $photoUrl;
 
         return view('customer.akun.index', compact(
             'customer',
@@ -29,38 +57,55 @@ class CustomerAkunController extends Controller
         ));
     }
 
-    public function updateProfile(Request $request)
+    public function updateProfile(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
-            'email'     => ['required', 'email', 'max:255'],
-            'phone'     => ['nullable', 'string', 'max:30'],
+            'full_name' => ['required', 'string', 'min:2', 'max:150'],
+            'phone'     => ['nullable', 'string', 'max:20'],
+            'address'   => ['nullable', 'string', 'max:500'],
+            'nik'       => ['nullable', 'digits:16'],
         ], [
             'full_name.required' => 'Nama lengkap wajib diisi.',
-            'email.required'     => 'Email wajib diisi.',
-            'email.email'        => 'Format email tidak valid.',
+            'full_name.min'      => 'Nama lengkap minimal 2 karakter.',
+            'nik.digits'         => 'NIK harus tepat 16 digit angka.',
         ]);
 
-        // Simulasi update tabel CUSTOMER (full_name, email) & session sementara
-        $customer = session('customer_user', [
-            'customer_id'    => 1,
-            'password_hash'  => 'password123',
-            'account_status' => 'active',
-            'created_at'     => '2026-10-15 09:00:00',
-        ]);
+        $payload = array_filter([
+            'full_name'    => $validated['full_name'],
+            'phone_number' => $validated['phone'] ?? null,
+            'address'      => $validated['address'] ?? null,
+            'nik'          => $validated['nik'] ?? null,
+        ], static fn ($v) => $v !== null && $v !== '');
 
-        $customer['full_name'] = $validated['full_name'];
-        $customer['email']     = $validated['email'];
+        try {
+            $response = $this->api->patch('/customers/me', $payload);
+            $updated = $response['data'] ?? [];
 
-        session([
-            'customer_user'  => $customer,
-            'customer_phone' => $validated['phone'] ?? '+62 812-3456-7890',
-        ]);
+            $customer = array_merge(session('customer_user', []), [
+                'full_name'    => $updated['full_name'] ?? $validated['full_name'],
+                'phone_number' => $updated['phone_number'] ?? ($validated['phone'] ?? ''),
+                'address'      => $updated['address'] ?? ($validated['address'] ?? ''),
+            ]);
 
-        return back()->with('success_profile', 'Informasi pribadi berhasil diperbarui.');
+            session([
+                'customer_user' => $customer,
+                'user'          => array_merge(session('user', []), [
+                    'full_name'    => $customer['full_name'],
+                    'phone_number' => $customer['phone_number'],
+                    'address'      => $customer['address'],
+                ]),
+            ]);
+
+            return back()->with('success_profile', $response['message'] ?? 'Informasi pribadi berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()
+                ->withInput()
+                ->withErrors($e->toValidationErrors(['phone_number' => 'phone']))
+                ->with('error_profile', $e->friendlyMessage());
+        }
     }
 
-    public function updatePassword(Request $request)
+    public function updatePassword(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
@@ -72,34 +117,68 @@ class CustomerAkunController extends Controller
             'password.confirmed'        => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
-        $customer = session('customer_user', [
-            'customer_id'    => 1,
-            'full_name'      => 'Alfito Pratama',
-            'email'          => 'alfito.pratama@email.com',
-            'password_hash'  => 'password123',
-            'account_status' => 'active',
-        ]);
+        try {
+            $response = $this->api->put('/customers/me/password', [
+                'current_password' => $validated['current_password'],
+                'new_password'     => $validated['password'],
+                'confirm_password' => $request->input('password_confirmation', $validated['password']),
+            ]);
 
-        // Simulasi pengecekan password_hash pada tabel CUSTOMER
-        if ($validated['current_password'] !== $customer['password_hash']) {
+            return back()->with('success_password', $response['message'] ?? 'Kata sandi berhasil diperbarui.');
+        } catch (LbhApiException $e) {
             return back()
-                ->withErrors(['current_password' => 'Kata sandi saat ini tidak sesuai.'])
-                ->withInput();
+                ->withErrors($e->toValidationErrors([
+                    'new_password'     => 'password',
+                    'confirm_password' => 'password_confirmation',
+                ]))
+                ->with('error_password', $e->friendlyMessage());
         }
-
-        $customer['password_hash'] = $validated['password'];
-        session(['customer_user' => $customer]);
-
-        return back()->with('success_password', 'Kata sandi berhasil diperbarui.');
     }
 
-    public function updateAvatar(Request $request)
+    public function updateAvatar(Request $request): RedirectResponse
     {
         $request->validate([
-            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'avatar.required' => 'Pilih foto profil terlebih dahulu.',
+            'avatar.image'    => 'Berkas harus berupa gambar.',
+            'avatar.mimes'    => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'avatar.max'      => 'Ukuran foto maksimal 2 MB.',
         ]);
 
-        // Simulasi simpan foto profil sementara sebelum backend menyambungkan storage
-        return back()->with('success_profile', 'Foto profil berhasil diperbarui.');
+        try {
+            $response = $this->api->upload(
+                'POST',
+                '/customers/me/avatar',
+                [],
+                ['photo' => $request->file('avatar')]
+            );
+
+            $photoUrl = $this->api->assetUrl($response['data']['photo_url'] ?? null);
+            session([
+                'customer_user' => array_merge(session('customer_user', []), ['photo_url' => $photoUrl]),
+                'user'          => array_merge(session('user', []), ['photo_url' => $photoUrl]),
+            ]);
+
+            return back()->with('success_profile', $response['message'] ?? 'Foto profil berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()->with('error_profile', $e->friendlyMessage());
+        }
+    }
+
+    public function deleteAvatar(): RedirectResponse
+    {
+        try {
+            $response = $this->api->delete('/customers/me/avatar');
+
+            session([
+                'customer_user' => array_merge(session('customer_user', []), ['photo_url' => null]),
+                'user'          => array_merge(session('user', []), ['photo_url' => null]),
+            ]);
+
+            return back()->with('success_profile', $response['message'] ?? 'Foto profil berhasil dihapus.');
+        } catch (LbhApiException $e) {
+            return back()->with('error_profile', $e->friendlyMessage());
+        }
     }
 }

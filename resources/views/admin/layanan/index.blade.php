@@ -47,7 +47,7 @@
                 </button>
                 <ul class="submenu">
                     <li><a href="{{ route('admin.konsultasionline.index') }}">Konsultasi Online</a></li>
-                    <li><a href="#">Jadwal Konsultasi</a></li>
+                    <li><a href="{{ route('admin.jadwal.index') }}">Jadwal Konsultasi</a></li>
                 </ul>
             </div>
 
@@ -147,6 +147,13 @@
                 <div class="alert-success">
                     <i class='bx bx-check-circle'></i>
                     <span>{{ session('success') }}</span>
+                </div>
+            @endif
+
+            @if(session('error') || !empty($apiError))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') ?? $apiError }}</span>
                 </div>
             @endif
 

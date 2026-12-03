@@ -69,13 +69,13 @@
                     <i class='bx bx-chevron-down chevron'></i>
                 </button>
                 <ul class="submenu">
-                    <li><a href="#">Data Layanan</a></li>
-                    <li><a href="#">Data Artikel Kegiatan</a></li>
-                    <li><a href="#">Data FAQ</a></li>
+                    <li><a href="{{ route('admin.layanan.index') }}">Data Layanan</a></li>
+                    <li><a href="{{ route('admin.artikel.index') }}">Data Artikel Kegiatan</a></li>
+                    <li><a href="{{ route('admin.faq.index') }}">Data FAQ</a></li>
                 </ul>
             </div>
 
-            <a href="#" class="nav-item">
+            <a href="{{ route('admin.referensi.index') }}" class="nav-item">
                 <i class='bx bx-book-open nav-icon'></i>
                 <span>Kelola Pusat Referensi</span>
             </a>
@@ -131,6 +131,13 @@
                 </div>
             </div>
 
+            @if(session('error'))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="alert-error">
                     <i class='bx bx-error-circle'></i>
@@ -181,7 +188,7 @@
                                 id="full_name"
                                 name="full_name"
                                 class="form-control"
-                                value="{{ old('full_name', 'Rina Wijaya') }}"
+                                value="{{ old('full_name') }}"
                                 placeholder="Masukkan nama lengkap pengguna"
                                 required
                             >
@@ -194,7 +201,7 @@
                                 id="whatsapp"
                                 name="whatsapp"
                                 class="form-control"
-                                value="{{ old('whatsapp', '0812-3456-7890') }}"
+                                value="{{ old('whatsapp') }}"
                                 placeholder="Contoh: 0812-3456-7890"
                                 required
                             >
@@ -207,7 +214,7 @@
                                 id="email"
                                 name="email"
                                 class="form-control"
-                                value="{{ old('email', 'rina.wijaya@email.com') }}"
+                                value="{{ old('email') }}"
                                 placeholder="Contoh: nama@email.com"
                                 required
                             >
@@ -222,7 +229,8 @@
                                     id="password"
                                     name="password"
                                     class="form-control"
-                                    value="KspLaw2026"
+                                    value=""
+                                    minlength="8"
                                     placeholder="Minimal 8 karakter"
                                     required
                                 >

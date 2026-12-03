@@ -2,165 +2,205 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\LbhApiException;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
+use Illuminate\View\View;
 
 class DataKlienController extends Controller
 {
-    private function getDefaultClients(): array
+    public function __construct(protected LbhApiService $api)
     {
-        return [
-            [
-                'customer_id'    => 1,
-                'full_name'      => 'Rina Wijaya',
-                'email'          => 'rina.wijaya@email.com',
-                'whatsapp'       => '0812-3456-7890',
-                'role_name'      => 'Klien',
-                'account_status' => 'Aktif',
-                'last_login'     => '17 Nov 2026, 09.15',
-            ],
-            [
-                'customer_id'    => 2,
-                'full_name'      => 'Budi Santoso',
-                'email'          => 'budi.santoso@email.com',
-                'whatsapp'       => '0813-2210-4587',
-                'role_name'      => 'Klien',
-                'account_status' => 'Aktif',
-                'last_login'     => '17 Nov 2026, 08.42',
-            ],
-            [
-                'customer_id'    => 3,
-                'full_name'      => 'Dewi Lestari',
-                'email'          => 'dewi.lestari@email.com',
-                'whatsapp'       => '0821-5540-6712',
-                'role_name'      => 'Klien',
-                'account_status' => 'Aktif',
-                'last_login'     => '16 Nov 2026, 14.30',
-            ],
-            [
-                'customer_id'    => 4,
-                'full_name'      => 'Ahmad Fauzi',
-                'email'          => 'ahmad.fauzi@email.com',
-                'whatsapp'       => '0857-1123-9045',
-                'role_name'      => 'Klien',
-                'account_status' => 'Nonaktif',
-                'last_login'     => '12 Nov 2026, 10.05',
-            ],
-            [
-                'customer_id'    => 5,
-                'full_name'      => 'Siti Rahmawati',
-                'email'          => 'siti.rahma@email.com',
-                'whatsapp'       => '0812-9087-6543',
-                'role_name'      => 'Klien',
-                'account_status' => 'Aktif',
-                'last_login'     => '16 Nov 2026, 11.20',
-            ],
-            [
-                'customer_id'    => 6,
-                'full_name'      => 'Andi Pratama',
-                'email'          => 'andi.pratama@email.com',
-                'whatsapp'       => '0878-3321-4567',
-                'role_name'      => 'Klien',
-                'account_status' => 'Aktif',
-                'last_login'     => '15 Nov 2026, 15.48',
-            ],
-        ];
     }
 
-    private function getClientsSession(): array
+    /**
+     * Halaman 1: Kelola Klien (GET /admin/klien) -> GET /customers
+     */
+    public function index(): View
     {
-        if (!session()->has('admin_clients_list')) {
-            session(['admin_clients_list' => $this->getDefaultClients()]);
+        $admin = $this->resolveAdminProfile();
+        $apiError = null;
+        $clients = [];
+        $summary = ['total' => 0, 'active' => 0, 'inactive' => 0];
+
+        try {
+            $response = $this->api->get('/customers', ['limit' => 100]);
+            $rawClients = is_array($response['data'] ?? null) ? $response['data'] : [];
+            $metaSummary = $response['meta']['summary'] ?? null;
+
+            if (is_array($metaSummary)) {
+                $summary = [
+                    'total' => (int) ($metaSummary['total'] ?? count($rawClients)),
+                    'active' => (int) ($metaSummary['active'] ?? 0),
+                    'inactive' => (int) ($metaSummary['inactive'] ?? 0),
+                ];
+            }
+
+            foreach ($rawClients as $item) {
+                $user = is_array($item['user'] ?? null) ? $item['user'] : [];
+                $isActive = (bool) ($user['is_active'] ?? true);
+
+                $createdRaw = $item['updated_at'] ?? ($user['created_at'] ?? ($item['created_at'] ?? null));
+                $lastLoginLabel = '-';
+                if (!empty($createdRaw)) {
+                    try {
+                        $lastLoginLabel = Carbon::parse($createdRaw)
+                            ->timezone('Asia/Jakarta')
+                            ->locale('id')
+                            ->translatedFormat('d M Y, H:i') . ' WIB';
+                    } catch (\Throwable) {
+                        $lastLoginLabel = (string) $createdRaw;
+                    }
+                }
+
+                $clients[] = [
+                    'customer_id' => (string) ($item['id'] ?? ''),
+                    'full_name' => (string) ($item['full_name'] ?? 'Klien'),
+                    'email' => (string) ($user['email'] ?? '-'),
+                    'whatsapp' => (string) ($item['phone_number'] ?? '-'),
+                    'role_name' => 'Klien',
+                    'account_status' => $isActive ? 'Aktif' : 'Nonaktif',
+                    'is_active' => $isActive,
+                    'last_login' => $lastLoginLabel,
+                    'total_cases' => (int) ($item['_count']['cases'] ?? 0),
+                    'total_bookings' => (int) ($item['_count']['bookings'] ?? 0),
+                ];
+            }
+        } catch (LbhApiException $e) {
+            $apiError = $e->friendlyMessage();
         }
-        return session('admin_clients_list');
-    }
 
-    public function index()
-    {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
-
-        $clients = $this->getClientsSession();
-
-        // Statistik sesuai kartu atas
         $stats = [
-            'total'    => 24,
-            'active'   => 20,
-            'inactive' => 4,
+            'total' => max($summary['total'], count($clients)),
+            'active' => $summary['active'] > 0
+                ? $summary['active']
+                : count(array_filter($clients, fn ($c) => $c['account_status'] === 'Aktif')),
+            'inactive' => $summary['inactive'] > 0
+                ? $summary['inactive']
+                : count(array_filter($clients, fn ($c) => $c['account_status'] === 'Nonaktif')),
         ];
 
-        return view('admin.klien.index', compact('admin', 'clients', 'stats'));
+        return view('admin.klien.index', compact('admin', 'clients', 'stats', 'apiError'));
     }
 
-    public function create()
+    /**
+     * Halaman 2: Daftarkan Akun Pengguna (GET /admin/klien/create)
+     */
+    public function create(): View
     {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
-
+        $admin = $this->resolveAdminProfile();
         return view('admin.klien.create', compact('admin'));
     }
 
-    public function store(Request $request)
+    /**
+     * Simpan Akun Klien Baru (POST /admin/klien) -> POST /customers
+     */
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'role_name' => ['required', 'string', 'in:Klien,Lawyer,Admin'],
-            'full_name' => ['required', 'string', 'max:255'],
-            'whatsapp'  => ['required', 'string', 'max:30'],
-            'email'     => ['required', 'email', 'max:255'],
-            'password'  => ['required', 'string', 'min:8'],
+            'role_name' => 'required|in:Klien,Lawyer,Admin',
+            'full_name' => 'required|string|min:2|max:150',
+            'whatsapp' => 'required|string|min:8|max:30',
+            'email' => 'required|email|max:150',
+            'password' => 'required|string|min:8|max:100',
+            'address' => 'nullable|string|max:500',
+        ], [
+            'full_name.required' => 'Nama lengkap pengguna wajib diisi.',
+            'full_name.min' => 'Nama lengkap minimal 2 karakter.',
+            'whatsapp.required' => 'Nomor WhatsApp wajib diisi.',
+            'email.required' => 'Email untuk masuk wajib diisi.',
+            'password.required' => 'Kata sandi awal wajib diisi.',
+            'password.min' => 'Kata sandi awal minimal 8 karakter.',
         ]);
 
-        $clients = $this->getClientsSession();
+        $payload = [
+            'email' => trim($validated['email']),
+            'password' => $validated['password'],
+            'full_name' => trim($validated['full_name']),
+            'phone_number' => trim($validated['whatsapp']),
+            'is_active' => true,
+        ];
 
-        array_unshift($clients, [
-            'customer_id'    => rand(100, 999),
-            'full_name'      => $validated['full_name'],
-            'email'          => $validated['email'],
-            'whatsapp'       => $validated['whatsapp'],
-            'role_name'      => $validated['role_name'],
-            'account_status' => 'Aktif',
-            'last_login'     => 'Belum pernah masuk',
-        ]);
+        if (!empty($validated['address'])) {
+            $payload['address'] = trim($validated['address']);
+        }
 
-        session(['admin_clients_list' => $clients]);
+        $customRoleId = $this->resolveCustomRoleId($validated['role_name']);
+        if ($customRoleId !== null) {
+            $payload['custom_role_id'] = $customRoleId;
+        }
 
-        return redirect()
-            ->route('admin.klien.index')
-            ->with('success', "Akun pengguna \"{$validated['full_name']}\" ({$validated['role_name']}) berhasil dibuat.");
+        try {
+            $this->api->post('/customers', $payload);
+
+            return redirect()->route('admin.klien.index')
+                ->with('success', 'Akun ' . $validated['full_name'] . ' berhasil didaftarkan.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
     }
 
-    public function updateRole(Request $request, int $id)
+    /**
+     * Perbarui Status Akun & Custom Role Klien (PATCH /admin/klien/{id}/role) -> PATCH /customers/:id/status
+     */
+    public function updateRole(Request $request, string $id): RedirectResponse
     {
         $validated = $request->validate([
-            'role_name'      => ['required', 'string', 'in:Klien,Lawyer,Admin'],
-            'account_status' => ['nullable', 'string', 'in:Aktif,Nonaktif'],
+            'role_name' => 'required|in:Klien,Lawyer,Admin',
+            'account_status' => 'nullable|in:Aktif,Nonaktif',
         ]);
 
-        $clients = $this->getClientsSession();
-        $updatedName = '';
+        $payload = [
+            'is_active' => ($validated['account_status'] ?? 'Aktif') === 'Aktif',
+        ];
 
-        foreach ($clients as &$client) {
-            if ($client['customer_id'] === $id) {
-                $client['role_name'] = $validated['role_name'];
-                if (!empty($validated['account_status'])) {
-                    $client['account_status'] = $validated['account_status'];
-                }
-                $updatedName = $client['full_name'];
-                break;
-            }
+        $customRoleId = $this->resolveCustomRoleId($validated['role_name']);
+        if ($customRoleId !== null) {
+            $payload['custom_role_id'] = $customRoleId;
         }
-        unset($client);
 
-        session(['admin_clients_list' => $clients]);
+        try {
+            $this->api->patch("/customers/{$id}/status", $payload);
 
-        return redirect()
-            ->route('admin.klien.index')
-            ->with('success', "Role untuk {$updatedName} berhasil diperbarui menjadi {$validated['role_name']}.");
+            return redirect()->route('admin.klien.index')
+                ->with('success', 'Status akun & role klien berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()->with('error', $e->friendlyMessage());
+        }
+    }
+
+    private function resolveCustomRoleId(?string $roleName): ?string
+    {
+        if (empty($roleName)) {
+            return null;
+        }
+
+        try {
+            $resp = $this->api->get('/roles', ['limit' => 100]);
+            foreach (($resp['data'] ?? []) as $role) {
+                if (strcasecmp((string) ($role['role_name'] ?? ''), trim($roleName)) === 0 && !empty($role['id'])) {
+                    return (string) $role['id'];
+                }
+            }
+        } catch (LbhApiException) {
+            // Abaikan
+        }
+
+        return null;
+    }
+
+    private function resolveAdminProfile(): array
+    {
+        $sessionUser = Session::get('admin_user') ?? Session::get('user') ?? [];
+        $fullName = (string) ($sessionUser['full_name'] ?? 'Admin Utama');
+
+        return [
+            'full_name' => $fullName,
+            'initial' => strtoupper(substr(trim($fullName), 0, 1)) ?: 'A',
+        ];
     }
 }

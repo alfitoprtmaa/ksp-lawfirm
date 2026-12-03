@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (showingText) {
             showingText.textContent = visible > 0
-                ? `Menampilkan 1 – ${visible} dari 156 data`
+                ? `Menampilkan 1 – ${visible} dari ${rows.length} data`
                 : 'Tidak ada dokumen referensi yang sesuai filter';
         }
     }
@@ -114,7 +114,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function syncAddCaseCategory() {
         if (!addCaseSelect || !addCategoryInput) return;
         const selectedOpt = addCaseSelect.options[addCaseSelect.selectedIndex];
-        addCategoryInput.value = selectedOpt.getAttribute('data-category') || '';
+        if (!selectedOpt) return;
+        const catVal = selectedOpt.getAttribute('data-category');
+        if (catVal) addCategoryInput.value = catVal;
 
         const defaultLawyer = selectedOpt.getAttribute('data-lawyer');
         if (defaultLawyer && addLawyerSelect) {
@@ -195,13 +197,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
             document.getElementById('prevDocCategory').textContent = data.category || '-';
             document.getElementById('prevDocTitle').textContent = data.title || '-';
-            document.getElementById('prevDocCase').textContent = `Case ID: ${data.case_code}`;
+            document.getElementById('prevDocCase').textContent = `Case ID: ${data.case_code || '-'}`;
             document.getElementById('prevDocType').textContent = data.reference_type || '-';
             document.getElementById('prevDocLawyer').textContent = data.lawyer_name || '-';
             document.getElementById('prevDocDate').textContent = data.published_at || '-';
             document.getElementById('prevDocStatus').textContent = data.status || '-';
             document.getElementById('prevDocFilename').textContent = data.pdf_document || '-';
             document.getElementById('prevDocDesc').textContent = data.subtitle || '-';
+
+            const dlLink = document.getElementById('prevDocDownloadLink');
+            if (dlLink) {
+                dlLink.href = data.download_url || `/admin/pusat-referensi/${data.reference_id}/download`;
+            }
 
             openModal('previewDocModal');
         });
@@ -216,15 +223,30 @@ document.addEventListener('DOMContentLoaded', function () {
             if (editForm) editForm.action = `/admin/pusat-referensi/${data.reference_id}`;
 
             document.getElementById('edit_doc_title').value = data.title || '';
-            document.getElementById('edit_case_code').value = data.case_code || 'PK-2023-001';
-            document.getElementById('edit_case_category').value = data.category || '';
+            const editCaseEl = document.getElementById('edit_case_code');
+            if (editCaseEl) {
+                editCaseEl.value = (data.case_code && data.case_code !== '-') ? data.case_code : '';
+            }
+            document.getElementById('edit_case_category').value = data.category || 'Umum';
             document.getElementById('edit_ref_type').value = data.reference_type || 'Peraturan Perundang-undangan';
-            document.getElementById('edit_lawyer_name').value = data.lawyer_name || 'Dewi Lestari';
+            const editLawyerEl = document.getElementById('edit_lawyer_name');
+            if (editLawyerEl && data.lawyer_name) {
+                editLawyerEl.value = data.lawyer_name;
+            }
             document.getElementById('edit_doc_date').value = data.raw_date || '';
             document.getElementById('edit_doc_status').value = data.status || 'Draf';
-            document.getElementById('edit_doc_desc').value = data.subtitle || '';
+            document.getElementById('edit_doc_desc').value = data.description || data.subtitle || '';
 
             openModal('editDocModal');
+        });
+    });
+
+    document.querySelectorAll('.delete-ref-form').forEach(form => {
+        form.addEventListener('submit', function (e) {
+            const msg = this.getAttribute('data-confirm') || 'Hapus dokumen ini?';
+            if (!confirm(msg)) {
+                e.preventDefault();
+            }
         });
     });
 });

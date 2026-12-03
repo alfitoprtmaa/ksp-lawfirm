@@ -1,9 +1,21 @@
+@php
+    $isEdit = !empty($article);
+    $pageTitle = $isEdit ? 'Edit Artikel' : 'Tambah Artikel';
+    $initialTitle = old('title', $article['title'] ?? '');
+    $initialSummary = old('summary', $article['summary'] ?? '');
+    $initialBody = old('article_body', $article['article_body'] ?? '');
+    $initialCategory = old('category', $article['category'] ?? '');
+    $initialAuthor = old('author_name', $article['author_name'] ?? 'Admin');
+    $initialPublishMode = old('publish_mode', ($article['raw_status'] ?? '') === 'SCHEDULED' ? 'schedule' : 'now');
+    $initialScheduledDate = old('scheduled_date', $article['scheduled_date'] ?? '');
+    $initialCoverUrl = $article['cover_image_url'] ?? '';
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tambah Artikel - Lawyer Admin</title>
+    <title>{{ $pageTitle }} - Lawyer Admin</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -44,7 +56,7 @@
                 </button>
                 <ul class="submenu">
                     <li><a href="{{ route('admin.konsultasionline.index') }}">Konsultasi Online</a></li>
-                    <li><a href="#">Jadwal Konsultasi</a></li>
+                    <li><a href="{{ route('admin.jadwal.index') }}">Jadwal Konsultasi</a></li>
                 </ul>
             </div>
 
@@ -80,11 +92,11 @@
                 <ul class="submenu">
                     <li><a href="{{ route('admin.layanan.index') }}">Data Layanan</a></li>
                     <li><a href="{{ route('admin.artikel.index') }}" class="active-sub">Data Artikel Kegiatan</a></li>
-                    <li><a href="#">Data FAQ</a></li>
+                    <li><a href="{{ route('admin.faq.index') }}">Data FAQ</a></li>
                 </ul>
             </div>
 
-            <a href="#" class="nav-item">
+            <a href="{{ route('admin.referensi.index') }}" class="nav-item">
                 <i class='bx bx-book-open nav-icon'></i>
                 <span>Kelola Pusat Referensi</span>
             </a>
@@ -132,15 +144,22 @@
                 <i class='bx bx-chevron-right'></i>
                 <a href="{{ route('admin.artikel.index') }}">Data Artikel Kegiatan</a>
                 <i class='bx bx-chevron-right'></i>
-                <span class="current">Tambah Artikel</span>
+                <span class="current">{{ $pageTitle }}</span>
             </div>
 
             <div class="page-header">
                 <div>
-                    <h2>Tambah Artikel</h2>
-                    <p>Buat artikel kegiatan baru untuk dipublikasikan.</p>
+                    <h2>{{ $pageTitle }}</h2>
+                    <p>{{ $isEdit ? 'Perbarui informasi, konten, dan sampul artikel kegiatan.' : 'Buat artikel kegiatan baru untuk dipublikasikan.' }}</p>
                 </div>
             </div>
+
+            @if(session('error'))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
 
             @if($errors->any())
                 <div class="alert-error">
@@ -149,8 +168,11 @@
                 </div>
             @endif
 
-            <form action="{{ route('admin.artikel.store') }}" method="POST" enctype="multipart/form-data" id="createArticleForm">
+            <form action="{{ $isEdit ? route('admin.artikel.update', $article['article_id']) : route('admin.artikel.store') }}" method="POST" enctype="multipart/form-data" id="createArticleForm">
                 @csrf
+                @if($isEdit)
+                    @method('PUT')
+                @endif
                 <input type="hidden" name="action_type" id="articleActionType" value="publish">
 
                 <div class="article-create-grid">
@@ -165,7 +187,7 @@
                                 id="article_title"
                                 name="title"
                                 class="form-control"
-                                value="{{ old('title') }}"
+                                value="{{ $initialTitle }}"
                                 placeholder="Masukkan judul artikel kegiatan"
                                 required
                             >
@@ -180,7 +202,7 @@
                                 maxlength="160"
                                 class="form-control"
                                 placeholder="Tulis ringkasan singkat untuk daftar artikel..."
-                            >{{ old('summary') }}</textarea>
+                            >{{ $initialSummary }}</textarea>
                             <div class="field-meta-row">
                                 <span>Maksimal 160 karakter.</span>
                                 <span id="summaryCharCounter">0 / 160</span>
@@ -224,8 +246,8 @@
                                     class="editor-editable-area"
                                     contenteditable="true"
                                     data-placeholder="Mulai tulis isi artikel kegiatan di sini..."
-                                >{!! old('article_body') !!}</div>
-                                <textarea name="article_body" id="articleBodyHidden" style="display:none;" required>{{ old('article_body') }}</textarea>
+                                >{!! $initialBody !!}</div>
+                                <textarea name="article_body" id="articleBodyHidden" style="display:none;" required>{{ $initialBody }}</textarea>
 
                                 <div class="editor-footer-bar">
                                     <span>Gunakan judul dan paragraf agar mudah dibaca.</span>
@@ -247,7 +269,7 @@
                                     <select id="article_category" name="category" class="form-control" required>
                                         <option value="">Pilih kategori</option>
                                         @foreach($categories as $cat)
-                                            <option value="{{ $cat }}" {{ old('category') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                                            <option value="{{ $cat }}" {{ $initialCategory === $cat ? 'selected' : '' }}>{{ $cat }}</option>
                                         @endforeach
                                     </select>
                                     <i class='bx bx-chevron-down'></i>
@@ -261,7 +283,7 @@
                                     id="author_name"
                                     name="author_name"
                                     class="form-control"
-                                    value="{{ old('author_name', 'Admin') }}"
+                                    value="{{ $initialAuthor }}"
                                 >
                             </div>
 
@@ -269,16 +291,16 @@
                                 <label for="publish_mode">Waktu publikasi</label>
                                 <div class="select-wrapper">
                                     <select id="publish_mode" name="publish_mode" class="form-control">
-                                        <option value="now" selected>Publikasikan sekarang</option>
-                                        <option value="schedule">Jadwalkan publikasi</option>
+                                        <option value="now" {{ $initialPublishMode === 'now' ? 'selected' : '' }}>Publikasikan sekarang</option>
+                                        <option value="schedule" {{ $initialPublishMode === 'schedule' ? 'selected' : '' }}>Jadwalkan publikasi</option>
                                     </select>
                                     <i class='bx bx-chevron-down'></i>
                                 </div>
                             </div>
 
-                            <div class="form-group" id="scheduledDateGroup" style="display: none;">
+                            <div class="form-group" id="scheduledDateGroup" style="display: {{ $initialPublishMode === 'schedule' ? 'block' : 'none' }};">
                                 <label for="scheduled_date">Tanggal tayang *</label>
-                                <input type="date" id="scheduled_date" name="scheduled_date" class="form-control">
+                                <input type="date" id="scheduled_date" name="scheduled_date" class="form-control" value="{{ $initialScheduledDate }}">
                             </div>
                         </div>
 
@@ -287,13 +309,13 @@
                             <h3>Sampul Artikel</h3>
 
                             <label class="cover-upload-zone" id="coverUploadZone">
-                                <input type="file" name="article_image" id="coverImageInput" accept="image/png,image/jpeg" style="display:none;">
-                                <div class="upload-placeholder" id="uploadPlaceholder">
+                                <input type="file" name="article_image" id="coverImageInput" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                                <div class="upload-placeholder" id="uploadPlaceholder" style="{{ !empty($initialCoverUrl) ? 'display:none;' : '' }}">
                                     <i class='bx bx-upload'></i>
                                     <strong>Klik untuk unggah gambar</strong>
                                     <span>atau tarik dan lepas di sini</span>
                                 </div>
-                                <img src="" alt="Preview Sampul" id="coverPreviewImg" class="cover-preview-img" style="display:none;">
+                                <img src="{{ $initialCoverUrl }}" alt="Preview Sampul" id="coverPreviewImg" class="cover-preview-img" style="{{ !empty($initialCoverUrl) ? 'display:block;' : 'display:none;' }}">
                             </label>
 
                             <p class="upload-hint">
@@ -313,7 +335,7 @@
                         <button type="submit" class="btn-draft" id="btnSaveDraft">Simpan Draf</button>
                         <button type="submit" class="btn-maroon btn-publish" id="btnPublishArticle">
                             <i class='bx bx-send'></i>
-                            <span>Publikasikan Artikel</span>
+                            <span>{{ $isEdit ? 'Simpan & Publikasikan' : 'Publikasikan Artikel' }}</span>
                         </button>
                     </div>
                 </div>

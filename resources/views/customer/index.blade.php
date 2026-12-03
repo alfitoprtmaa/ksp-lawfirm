@@ -43,6 +43,12 @@
 
             <div class="sidebar-footer">
                 <a href="{{ route('customer.akun.index') }}" class="settings-link"><i class='bx bx-cog'></i> Pengaturan akun</a>
+                <form action="{{ route('customer.logout') }}" method="POST" style="margin-top:8px;">
+                    @csrf
+                    <button type="submit" class="settings-link" style="background:none;border:none;cursor:pointer;width:100%;text-align:left;padding:0;color:#dc2626;">
+                        <i class='bx bx-log-out'></i> Keluar
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -217,7 +223,7 @@
                                     <p>Anda dapat menghubungi tim pendamping perkara melalui WhatsApp.</p>
                                 </div>
                             </div>
-                            <button class="btn btn-whatsapp"><i class='bx bxl-whatsapp'></i> Chat via WhatsApp <i class='bx bx-chevron-right'></i></button>
+                            <a href="https://wa.me/{{ $whatsapp ?? '6281919044044' }}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="text-decoration:none;"><i class='bx bxl-whatsapp'></i> Chat via WhatsApp <i class='bx bx-chevron-right'></i></a>
                         </div>
                     </div>
                 </div>

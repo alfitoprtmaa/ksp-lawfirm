@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (showingText) {
             showingText.textContent = visible > 0
-                ? `Menampilkan 1–${visible} dari 24 klien`
+                ? `Menampilkan 1–${visible} dari ${rows.length} klien`
                 : 'Tidak ada klien yang sesuai filter';
         }
     }

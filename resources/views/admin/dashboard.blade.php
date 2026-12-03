@@ -115,7 +115,12 @@
                 <div class="user-profile">
                     <div class="avatar">{{ $admin['initial'] }}</div>
                     <span class="user-name">{{ $admin['full_name'] }}</span>
-                    <svg class="chevron-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    <form action="{{ route('admin.logout') }}" method="POST" style="display:inline;margin-left:8px;">
+                        @csrf
+                        <button type="submit" title="Keluar" style="background:none;border:none;cursor:pointer;color:#b91c1c;font-size:18px;display:inline-flex;align-items:center;">
+                            <i class='bx bx-log-out'></i>
+                        </button>
+                    </form>
                 </div>
             </div>
         </header>
@@ -174,7 +179,7 @@
                     <div class="metric-info">
                         <span class="metric-label">Konsultasi Bulan Ini</span>
                         <strong class="metric-value">{{ $metrics['monthly_consultations'] }}</strong>
-                        <span class="metric-sub text-green">↑ {{ $metrics['consultation_growth'] }} dari Oktober</span>
+                        <span class="metric-sub {{ ($metrics['growth_positive'] ?? true) ? 'text-green' : '' }}">{{ $metrics['consultation_growth'] }}</span>
                     </div>
                 </div>
 
@@ -196,7 +201,7 @@
                     <div class="metric-info">
                         <span class="metric-label">Konsultasi Selesai</span>
                         <strong class="metric-value">{{ $metrics['completed_consultations'] }}</strong>
-                        <span class="metric-sub">{{ $metrics['completion_rate'] }} dari total konsultasi</span>
+                        <span class="metric-sub">{{ $metrics['completion_rate'] }}</span>
                     </div>
                 </div>
             </section>
@@ -207,15 +212,16 @@
                 <div class="card chart-card">
                     <div class="card-header">
                         <h3>Tren Konsultasi</h3>
-                        <p>Jumlah konsultasi per bulan · Juni–November 2026</p>
+                        <p>Jumlah konsultasi &amp; perkara per bulan (6 bulan terakhir)</p>
                     </div>
 
                     <div class="chart-container">
+                        @php $yMax = $scaleMax ?? 160; @endphp
                         <div class="y-axis">
-                            <span>160</span>
-                            <span>120</span>
-                            <span>80</span>
-                            <span>40</span>
+                            <span>{{ $yMax }}</span>
+                            <span>{{ (int) round($yMax * 0.75) }}</span>
+                            <span>{{ (int) round($yMax * 0.5) }}</span>
+                            <span>{{ (int) round($yMax * 0.25) }}</span>
                             <span>0</span>
                         </div>
                         <div class="bars-area">
@@ -236,7 +242,7 @@
 
                     <div class="card-footer-note">
                         <span>{{ $selectedTrendNote }}</span>
-                        <span class="text-muted">Contoh data</span>
+                        <span class="text-muted">Data aktual API</span>
                     </div>
                 </div>
 
@@ -260,8 +266,8 @@
                     </div>
 
                     <div class="card-footer-note">
-                        <span>{{ count($upcomingSchedules) }} jadwal terjadwal hari ini</span>
-                        <a href="#" class="schedule-footer-link">
+                        <span>{{ count($upcomingSchedules) }} jadwal mendatang</span>
+                        <a href="{{ route('admin.jadwal.index') }}" class="schedule-footer-link">
                             <span>Lihat kalender</span>
                             <i class='bx bx-right-arrow-alt'></i>
                         </a>
@@ -273,7 +279,7 @@
             <section class="card table-card">
                 <div class="table-header">
                     <h3>Perkara Terbaru</h3>
-                    <a href="#" class="view-all-link">
+                    <a href="{{ route('admin.perkara.index') }}" class="view-all-link">
                         <span>Lihat semua</span>
                         <i class='bx bx-right-arrow-alt'></i>
                     </a>
@@ -306,7 +312,7 @@
                                     </td>
                                     <td class="text-muted">{{ $case['created_at'] }}</td>
                                     <td class="text-right">
-                                        <a href="#" class="action-link">Detail</a>
+                                        <a href="{{ !empty($case['booking_id']) ? route('admin.perkara.show', $case['booking_id']) : route('admin.perkara.index') }}" class="action-link">Detail</a>
                                     </td>
                                 </tr>
                             @endforeach

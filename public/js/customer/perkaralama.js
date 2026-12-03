@@ -62,10 +62,40 @@ document.addEventListener('DOMContentLoaded', function () {
             const docs = caseData.documents || [];
             document.getElementById('modalDocCount').textContent = `${docs.length} Berkas Tersedia`;
 
-            // Set action form upload sesuai booking_id
+            // Set action form upload sesuai booking_id / case_id
             if (uploadDocForm) {
-                uploadDocForm.action = `/customer/perkara-saya/${caseData.booking_id}/dokumen`;
+                uploadDocForm.action = caseData.upload_url || `/customer/perkara/${caseData.booking_id}/dokumen`;
                 uploadDocForm.classList.add('hidden');
+                const caseIdInput = document.getElementById('uploadCaseIdInput');
+                const targetTypeInput = document.getElementById('uploadTargetTypeInput');
+                if (caseIdInput) caseIdInput.value = caseData.case_id || '';
+                if (targetTypeInput) targetTypeInput.value = caseData.is_standalone_case ? 'case' : 'booking';
+            }
+
+            // Tampilkan catatan revisi & tombol Ajukan Ulang jika NEEDS_REVISION
+            const revisionBox = document.getElementById('modalRevisionBox');
+            const revisionNoteEl = document.getElementById('modalRevisionNote');
+            const resubmitForm = document.getElementById('resubmitBookingForm');
+            if (revisionBox) {
+                if (caseData.booking_status === 'NEEDS_REVISION' && caseData.resubmit_url) {
+                    if (revisionNoteEl) revisionNoteEl.textContent = caseData.revision_note || 'Silakan lengkapi dokumen dan ajukan ulang.';
+                    if (resubmitForm) resubmitForm.action = caseData.resubmit_url;
+                    revisionBox.classList.remove('hidden');
+                } else {
+                    revisionBox.classList.add('hidden');
+                }
+            }
+
+            // Tampilkan tombol Lanjutkan Draft jika DRAFT
+            const draftBox = document.getElementById('modalDraftBox');
+            const draftLink = document.getElementById('continueDraftLink');
+            if (draftBox) {
+                if (caseData.booking_status === 'DRAFT' && caseData.draft_url) {
+                    if (draftLink) draftLink.href = caseData.draft_url;
+                    draftBox.classList.remove('hidden');
+                } else {
+                    draftBox.classList.add('hidden');
+                }
             }
 
             // Atur visibilitas tombol "+ Tambah Dokumen" berdasarkan mode
@@ -77,6 +107,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
 
+            const esc = (v) => String(v ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+
             // Render list dokumen
             docListContainer.innerHTML = '';
             if (docs.length === 0) {
@@ -85,19 +122,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 docs.forEach(function (doc) {
                     const card = document.createElement('div');
                     card.className = 'document-card';
+                    const safeUrl = esc(doc.file_url || '#');
                     card.innerHTML = `
                         <div class="doc-card-left">
-                            <div class="doc-type-badge">${doc.document_type || 'PDF'}</div>
+                            <div class="doc-type-badge">${esc(doc.document_type || 'PDF')}</div>
                             <div>
-                                <div class="doc-info-title">${doc.document_name}</div>
-                                <div class="doc-info-meta">${(doc.document_type || 'PDF').toUpperCase()} • ${doc.file_size || '1.5 MB'} • Diunggah ${doc.uploaded_at_formatted}</div>
+                                <div class="doc-info-title">${esc(doc.document_name)}</div>
+                                <div class="doc-info-meta">${esc((doc.document_type || 'PDF').toUpperCase())} • ${esc(doc.file_size || '-')} • Diunggah ${esc(doc.uploaded_at_formatted || '-')}</div>
                             </div>
                         </div>
                         <div class="doc-card-actions">
-                            <a href="${doc.file_url || '#'}" target="_blank" class="doc-link-btn">
+                            <a href="${safeUrl}" target="_blank" rel="noopener" class="doc-link-btn">
                                 <i class='bx bx-show'></i> Lihat
                             </a>
-                            <a href="${doc.file_url || '#'}" download class="doc-link-btn">
+                            <a href="${safeUrl}" download class="doc-link-btn">
                                 <i class='bx bx-download'></i> Unduh
                             </a>
                         </div>

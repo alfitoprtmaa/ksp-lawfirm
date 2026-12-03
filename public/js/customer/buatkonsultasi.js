@@ -50,6 +50,15 @@ document.addEventListener('DOMContentLoaded', function () {
         fileInput.files = dataTransfer.files;
     }
 
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function renderUploadedFiles() {
         if (!uploadedList) return;
         uploadedList.innerHTML = '';
@@ -61,7 +70,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="file-item-info">
                     <div class="file-badge-icon"><i class='bx bxs-file-pdf'></i></div>
                     <div>
-                        <span class="file-name">${file.name}</span>
+                        <span class="file-name">${escapeHtml(file.name)}</span>
                         <span class="file-size">${formatBytes(file.size)}</span>
                     </div>
                 </div>
@@ -155,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="file-item-info">
                         <div class="file-badge-icon"><i class='bx bxs-file-pdf'></i></div>
                         <div>
-                            <span class="file-name">${file.name}</span>
+                            <span class="file-name">${escapeHtml(file.name)}</span>
                             <span class="file-size">${formatBytes(file.size)}</span>
                         </div>
                     </div>
@@ -175,9 +184,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const pageSubheading = document.getElementById('pageMainSubheading');
     const totalSteps = wizardSteps.length;
 
+    let activeStepNum = 1;
+    const consultationForm = document.getElementById('consultationForm');
+    const isDraftInput = document.getElementById('isDraftInput');
+    const wizardStageInput = document.getElementById('wizardStageInput');
+
     function goToStep(targetStepNum) {
         const currentStep = Number(targetStepNum);
         if (currentStep < 1 || currentStep > totalSteps) return;
+        activeStepNum = currentStep;
+        if (wizardStageInput) wizardStageInput.value = String(currentStep);
 
         // Tampilkan konten tahap aktif
         steps.forEach(step => {
@@ -252,12 +268,23 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // Simpan draft ke session/localStorage sementara
+    // Simpan draft ke Backend API (POST /bookings is_draft=true atau PATCH /bookings/:id)
     document.querySelectorAll('.btn-save-draft').forEach(btn => {
         btn.addEventListener('click', function () {
-            alert('Draft pengajuan perkara berhasil disimpan sementara.');
+            if (!consultationForm) return;
+            if (isDraftInput) isDraftInput.value = '1';
+            if (wizardStageInput) wizardStageInput.value = String(activeStepNum);
+            consultationForm.submit();
         });
     });
+
+    if (consultationForm) {
+        consultationForm.addEventListener('submit', function () {
+            if (wizardStageInput && (!isDraftInput || isDraftInput.value !== '1')) {
+                wizardStageInput.value = '4';
+            }
+        });
+    }
 
     // Inisialisasi tahap 1
     goToStep(1);

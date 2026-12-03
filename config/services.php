@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'backend_api' => [
+        'url' => rtrim((string) env('BACKEND_API_URL', 'http://localhost:5000/api/v1'), '/'),
+        'timeout' => (int) env('BACKEND_API_TIMEOUT', 30),
+    ],
+
 ];

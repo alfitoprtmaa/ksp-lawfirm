@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Artikel – Ketut Surya Putra &amp; Partners</title>
     <meta name="description" content="Wawasan dan kabar hukum: informasi, panduan praktis, dan cerita pendampingan dari Ketut Surya Putra & Partners.">
     <link rel="icon" href="{{ asset('images/logo.png') }}">
@@ -16,7 +17,7 @@
     <link rel="stylesheet" href="{{ asset('css/about.css') }}">
     <link rel="stylesheet" href="{{ asset('css/articles.css') }}">
 </head>
-<body class="page-inner" data-whatsapp="{{ $whatsapp }}">
+<body class="page-inner" data-whatsapp="{{ $whatsapp }}" data-consultation-url="{{ route('consultations.store') }}">
 
 {{-- ================= NAVBAR ================= --}}
 <header class="nav" id="nav">
@@ -67,7 +68,7 @@
 
             {{-- ===== Artikel pilihan ===== --}}
             <article class="feat" data-reveal>
-                <div class="feat__img"><img src="{{ asset('images/'.$featured['image']) }}" alt="{{ $featured['title'] }}"></div>
+                <div class="feat__img"><img src="{{ $featured['image_url'] ?? asset('images/'.$featured['image']) }}" alt="{{ $featured['title'] }}"></div>
                 <div class="feat__body">
                     <span class="kicker">Artikel Pilihan / {{ $featured['kicker'] }}</span>
                     <h2>{{ $featured['title'] }}</h2>
@@ -143,8 +144,8 @@
                 </a>
             </div>
             <div class="contact__links">
-                <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>0819-1904-4044</strong><span>↗</span></a>
-                <a href="mailto:ketutsuryaputraandpartners@gmail.com"><small>Email</small><strong>ketutsuryaputraandpartners@gmail.com</strong><span>↗</span></a>
+                <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>{{ $companyPhone ?? '0819-1904-4044' }}</strong><span>↗</span></a>
+                <a href="mailto:{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}"><small>Email</small><strong>{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}</strong><span>↗</span></a>
             </div>
         </div>
     </section>
@@ -161,6 +162,7 @@
         <h3 id="bookingTitle">Booking Konsultasi</h3>
         <p class="muted small">Isi data berikut, pesan akan dikirim ke WhatsApp tim kami.</p>
         <div class="field"><label for="bkName">Nama</label><input id="bkName" type="text" placeholder="Nama lengkap"></div>
+        <div class="field"><label for="bkContact">Email / No. WhatsApp</label><input id="bkContact" type="text" placeholder="08xxxxxxxxxx atau email@contoh.com"></div>
         <div class="field">
             <label for="bkTopic">Bidang hukum</label>
             <select id="bkTopic">
@@ -349,5 +351,6 @@
     })();
 </script>
 <script src="{{ asset('js/articles.js') }}"></script>
+<script src="{{ asset('js/landing.js') }}"></script>
 </body>
 </html>

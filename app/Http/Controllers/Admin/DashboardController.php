@@ -2,151 +2,181 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\FetchesPublicApiData;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    use FetchesPublicApiData;
+
+    public function __construct(protected LbhApiService $api)
     {
+    }
+
+    public function index(Request $request): View
+    {
+        $sessionAdmin = session('admin_user', session('user', []));
+        $fullName = (string) ($sessionAdmin['full_name'] ?? 'Admin');
         $admin = [
-            'admin_id' => 1,
-            'full_name' => 'Admin',
-            'initial' => 'A',
+            'admin_id'  => $sessionAdmin['admin_id'] ?? ($sessionAdmin['id'] ?? null),
+            'full_name' => $fullName,
+            'initial'   => strtoupper(substr(trim($fullName) ?: 'A', 0, 1)),
         ];
 
-        // Daftar pilihan bulan untuk filter tanggal
-        $availableMonths = [
-            '2026-11' => 'November 2026',
-            '2026-10' => 'Oktober 2026',
-            '2026-09' => 'September 2026',
-            '2026-08' => 'Agustus 2026',
-        ];
-
-        $selectedMonth = $request->query('month', '2026-11');
-        if (!array_key_exists($selectedMonth, $availableMonths)) {
-            $selectedMonth = '2026-11';
+        $now = Carbon::now('Asia/Jakarta');
+        $availableMonths = [];
+        for ($i = 0; $i < 6; $i++) {
+            $m = $now->copy()->startOfMonth()->subMonths($i);
+            $availableMonths[$m->format('Y-m')] = $m->locale('id')->translatedFormat('F Y');
         }
-        $selectedMonthLabel = $availableMonths[$selectedMonth];
 
-        // Simulasi perubahan data berdasarkan bulan yang dipilih
-        $monthlyPresets = [
-            '2026-11' => [
-                'metrics' => [
-                    'total_lawyers' => 42,
-                    'active_lawyers' => 38,
-                    'monthly_consultations' => 128,
-                    'consultation_growth' => '↑ 11,3% dari Oktober',
-                    'growth_positive' => true,
-                    'pending_confirmations' => 8,
-                    'completed_consultations' => 96,
-                    'completion_rate' => '75% dari total konsultasi',
-                ],
-                'schedule_date' => 'Selasa, 10 November 2026',
-                'schedules' => [
-                    ['calendar_id' => 101, 'time' => '09.00', 'event_title' => 'Konsultasi Hukum Perdata', 'lawyer_name' => 'Andi Pratama', 'event_type' => 'Online'],
-                    ['calendar_id' => 102, 'time' => '11.00', 'event_title' => 'Mediasi Sengketa Bisnis', 'lawyer_name' => 'Siti Rahma', 'event_type' => 'Tatap muka'],
-                    ['calendar_id' => 103, 'time' => '14.00', 'event_title' => 'Konsultasi Ketenagakerjaan', 'lawyer_name' => 'Dewi Anggraini', 'event_type' => 'Online'],
-                ],
-            ],
-            '2026-10' => [
-                'metrics' => [
-                    'total_lawyers' => 42,
-                    'active_lawyers' => 37,
-                    'monthly_consultations' => 115,
-                    'consultation_growth' => '↑ 12,7% dari September',
-                    'growth_positive' => true,
-                    'pending_confirmations' => 4,
-                    'completed_consultations' => 102,
-                    'completion_rate' => '88,6% dari total konsultasi',
-                ],
-                'schedule_date' => 'Kamis, 22 Oktober 2026',
-                'schedules' => [
-                    ['calendar_id' => 91, 'time' => '10.00', 'event_title' => 'Konsultasi Hukum Waris', 'lawyer_name' => 'Budi Santoso', 'event_type' => 'Tatap muka'],
-                    ['calendar_id' => 92, 'time' => '13.30', 'event_title' => 'Review Kontrak Kerjasama', 'lawyer_name' => 'Siti Rahma', 'event_type' => 'Online'],
-                    ['calendar_id' => 93, 'time' => '15.30', 'event_title' => 'Pendampingan Perkara Pidana', 'lawyer_name' => 'Andi Pratama', 'event_type' => 'Tatap muka'],
-                ],
-            ],
-            '2026-09' => [
-                'metrics' => [
-                    'total_lawyers' => 40,
-                    'active_lawyers' => 35,
-                    'monthly_consultations' => 102,
-                    'consultation_growth' => '↑ 30,7% dari Agustus',
-                    'growth_positive' => true,
-                    'pending_confirmations' => 2,
-                    'completed_consultations' => 95,
-                    'completion_rate' => '93,1% dari total konsultasi',
-                ],
-                'schedule_date' => 'Senin, 14 September 2026',
-                'schedules' => [
-                    ['calendar_id' => 81, 'time' => '09.30', 'event_title' => 'Konsultasi Perceraian', 'lawyer_name' => 'Dewi Anggraini', 'event_type' => 'Online'],
-                    ['calendar_id' => 82, 'time' => '13.00', 'event_title' => 'Sengketa Lahan Pertanian', 'lawyer_name' => 'Andi Pratama', 'event_type' => 'Tatap muka'],
-                    ['calendar_id' => 83, 'time' => '16.00', 'event_title' => 'Konsultasi Hak Cipta', 'lawyer_name' => 'Siti Rahma', 'event_type' => 'Online'],
-                ],
-            ],
-            '2026-08' => [
-                'metrics' => [
-                    'total_lawyers' => 40,
-                    'active_lawyers' => 34,
-                    'monthly_consultations' => 78,
-                    'consultation_growth' => '↓ 7,1% dari Juli',
-                    'growth_positive' => false,
-                    'pending_confirmations' => 0,
-                    'completed_consultations' => 78,
-                    'completion_rate' => '100% dari total konsultasi',
-                ],
-                'schedule_date' => 'Rabu, 19 Agustus 2026',
-                'schedules' => [
-                    ['calendar_id' => 71, 'time' => '09.00', 'event_title' => 'Konsultasi Utang Piutang', 'lawyer_name' => 'Budi Santoso', 'event_type' => 'Online'],
-                    ['calendar_id' => 72, 'time' => '11.30', 'event_title' => 'Mediasi Ketenagakerjaan', 'lawyer_name' => 'Dewi Anggraini', 'event_type' => 'Tatap muka'],
-                    ['calendar_id' => 73, 'time' => '14.30', 'event_title' => 'Perizinan Badan Usaha', 'lawyer_name' => 'Siti Rahma', 'event_type' => 'Online'],
-                ],
-            ],
+        $selectedMonth = (string) $request->query('month', $now->format('Y-m'));
+        if (!preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
+            $selectedMonth = $now->format('Y-m');
+        }
+        $selectedMonthLabel = $availableMonths[$selectedMonth]
+            ?? Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Jakarta')->locale('id')->translatedFormat('F Y');
+
+        $data = $this->api->getData('/admin/dashboard', ['month' => $selectedMonth], true, []);
+        if (!is_array($data)) {
+            $data = [];
+        }
+
+        $monthly = is_array($data['monthly_metrics'] ?? null) ? $data['monthly_metrics'] : [];
+        $stats = is_array($data['statistics'] ?? null) ? $data['statistics'] : [];
+        $casesByStatus = is_array($stats['totalCasesByStatus'] ?? null) ? $stats['totalCasesByStatus'] : [];
+
+        $activeLawyers = (int) ($stats['totalActiveLawyers'] ?? ($data['total_active_lawyers'] ?? 0));
+        $lawyersSummary = [];
+        try {
+            $lawyersRes = $this->api->get('/lawyers', ['limit' => 1]);
+            $lawyersSummary = is_array($lawyersRes['meta']['summary'] ?? null) ? $lawyersRes['meta']['summary'] : [];
+        } catch (\Throwable) {
+        }
+        $totalLawyers = (int) ($lawyersSummary['total'] ?? $activeLawyers);
+
+        $monthlyConsults = (int) ($monthly['consultations_count'] ?? ($monthly['total_bookings_this_month'] ?? 0));
+        $newCasesCount = (int) ($monthly['new_cases_count'] ?? ($monthly['new_cases_this_month'] ?? 0));
+        $monthlyTotalActivity = $monthlyConsults + $newCasesCount;
+        $growthPct = (int) ($monthly['growth_percentage'] ?? 0);
+        $prevMonthName = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Jakarta')
+            ->subMonth()
+            ->locale('id')
+            ->translatedFormat('F');
+
+        $growthPrefix = $growthPct >= 0 ? '↑' : '↓';
+        $growthLabel = "{$growthPrefix} " . abs($growthPct) . "% dari {$prevMonthName}";
+
+        $pendingConfirmations = (int) ($stats['pendingBookingsCount'] ?? ($data['pending_bookings_count'] ?? 0));
+        $completedCases = (int) (($casesByStatus['CLOSED'] ?? 0) + ($casesByStatus['ARCHIVED'] ?? 0));
+        $totalCases = max((int) ($stats['totalCases'] ?? 0), $completedCases);
+        $completionPct = $totalCases > 0 ? round(($completedCases / $totalCases) * 100, 1) : 0;
+
+        $metrics = [
+            'total_lawyers'           => $totalLawyers,
+            'active_lawyers'          => $activeLawyers,
+            'monthly_consultations'   => $monthlyTotalActivity,
+            'consultation_growth'     => $growthLabel,
+            'growth_positive'         => $growthPct >= 0,
+            'pending_confirmations'   => $pendingConfirmations,
+            'completed_consultations' => $completedCases,
+            'completion_rate'         => "{$completionPct}% dari total perkara",
         ];
 
-        $currentData = $monthlyPresets[$selectedMonth];
-        $metrics = $currentData['metrics'];
-        $scheduleDate = $currentData['schedule_date'];
-        $upcomingSchedules = $currentData['schedules'];
-
-        // Grafik Tren 6 Bulan (Batang yang aktif mengikuti bulan terpilih)
-        $rawTrends = [
-            ['key' => '2026-06', 'month' => 'Jun', 'full_month' => 'Juni', 'count' => 72],
-            ['key' => '2026-07', 'month' => 'Jul', 'full_month' => 'Juli', 'count' => 84],
-            ['key' => '2026-08', 'month' => 'Agu', 'full_month' => 'Agustus', 'count' => 78],
-            ['key' => '2026-09', 'month' => 'Sep', 'full_month' => 'September', 'count' => 102],
-            ['key' => '2026-10', 'month' => 'Okt', 'full_month' => 'Oktober', 'count' => 115],
-            ['key' => '2026-11', 'month' => 'Nov', 'full_month' => 'November', 'count' => 128],
-        ];
-
-        $selectedTrendNote = '128 konsultasi pada November';
-        $consultationTrends = array_map(function ($item) use ($selectedMonth, &$selectedTrendNote) {
-            $isCurrent = $item['key'] === $selectedMonth;
-            if ($isCurrent) {
-                $selectedTrendNote = "{$item['count']} konsultasi pada {$item['full_month']}";
+        // 6-month trend bars
+        $rawTrend = is_array($data['six_month_trend'] ?? null) ? $data['six_month_trend'] : [];
+        $maxCount = 1;
+        foreach ($rawTrend as $t) {
+            $c = (int) ($t['consultations_count'] ?? 0) + (int) ($t['cases_count'] ?? 0);
+            if ($c > $maxCount) {
+                $maxCount = $c;
             }
-            return [
-                'month' => $item['month'],
-                'count' => $item['count'],
-                'percentage' => round(($item['count'] / 160) * 100, 2),
+        }
+        $scaleMax = max(10, (int) (ceil($maxCount / 10) * 10));
+
+        $selectedTrendNote = "0 aktivitas pada {$selectedMonthLabel}";
+        $consultationTrends = [];
+        foreach ($rawTrend as $t) {
+            if (!is_array($t)) {
+                continue;
+            }
+            $mKey = (string) ($t['month'] ?? '');
+            $count = (int) ($t['consultations_count'] ?? 0) + (int) ($t['cases_count'] ?? 0);
+            $isCurrent = $mKey === $selectedMonth;
+
+            $mCarbon = preg_match('/^\d{4}-\d{2}$/', $mKey)
+                ? Carbon::createFromFormat('Y-m', $mKey, 'Asia/Jakarta')->locale('id')
+                : null;
+            $shortMonth = $mCarbon ? $mCarbon->translatedFormat('M') : (string) ($t['label'] ?? $mKey);
+            $fullMonth = $mCarbon ? $mCarbon->translatedFormat('F Y') : $shortMonth;
+
+            if ($isCurrent) {
+                $selectedTrendNote = "{$count} konsultasi & perkara pada {$fullMonth}";
+            }
+
+            $consultationTrends[] = [
+                'month'      => $shortMonth,
+                'count'      => $count,
+                'percentage' => $scaleMax > 0 ? round(($count / $scaleMax) * 100, 2) : 0,
                 'is_current' => $isCurrent,
             ];
-        }, $rawTrends);
+        }
 
-        // Perkara Terbaru (Relasi BOOKING & PROBLEM_CATEGORY)
-        $recentCases = [
-            ['case_code' => 'CASE-010', 'consultation_title' => 'Sengketa Lahan', 'applicant_name' => 'Agus Salim', 'category_name' => 'Perdata', 'booking_status' => 'Dalam Proses', 'created_at' => '12 Mei 2025'],
-            ['case_code' => 'CASE-009', 'consultation_title' => 'Pelanggaran Hak Cipta', 'applicant_name' => 'CV Kreatif Indo', 'category_name' => 'Bisnis', 'booking_status' => 'Dalam Proses', 'created_at' => '2 Mei 2025'],
-            ['case_code' => 'CASE-006', 'consultation_title' => 'Perizinan Usaha', 'applicant_name' => 'PT Maju Jaya', 'category_name' => 'Bisnis', 'booking_status' => 'Dalam Proses', 'created_at' => '22 Apr 2025'],
-            ['case_code' => 'CASE-008', 'consultation_title' => 'Kasus KDRT', 'applicant_name' => 'Dewi Lestari', 'category_name' => 'Keluarga', 'booking_status' => 'Dalam Proses', 'created_at' => '18 Apr 2025'],
-            ['case_code' => 'CASE-007', 'consultation_title' => 'Sengketa Utang', 'applicant_name' => 'Rina Wati', 'category_name' => 'Perdata', 'booking_status' => 'Dalam Proses', 'created_at' => '5 Apr 2025'],
-            ['case_code' => 'CASE-005', 'consultation_title' => 'Tindak Pidana Ringan', 'applicant_name' => 'Dimas Adi', 'category_name' => 'Pidana', 'booking_status' => 'Dalam Proses', 'created_at' => '18 Mar 2025'],
-            ['case_code' => 'CASE-003', 'consultation_title' => 'Perceraian', 'applicant_name' => 'Siti Rahayu', 'category_name' => 'Keluarga', 'booking_status' => 'Dalam Proses', 'created_at' => '10 Mar 2025'],
-            ['case_code' => 'CASE-004', 'consultation_title' => 'Sengketa Waris', 'applicant_name' => 'Ahmad Fauzi', 'category_name' => 'Keluarga', 'booking_status' => 'Dalam Proses', 'created_at' => '2 Mar 2025'],
-            ['case_code' => 'CASE-002', 'consultation_title' => 'Perselisihan Kontrak', 'applicant_name' => 'Budi Santoso', 'category_name' => 'Bisnis', 'booking_status' => 'Dalam Proses', 'created_at' => '5 Feb 2025'],
-            ['case_code' => 'CASE-001', 'consultation_title' => 'Sengketa Tanah', 'applicant_name' => 'Andi Pratama', 'category_name' => 'Perdata', 'booking_status' => 'Dalam Proses', 'created_at' => '12 Jan 2025'],
+        // Upcoming schedules
+        $scheduleDate = $now->locale('id')->translatedFormat('l, j F Y');
+        $rawSchedules = is_array($data['upcoming_schedules'] ?? null) ? $data['upcoming_schedules'] : [];
+        $upcomingSchedules = [];
+        foreach (array_slice($rawSchedules, 0, 5) as $sch) {
+            if (!is_array($sch)) {
+                continue;
+            }
+            $start = !empty($sch['start_time'])
+                ? Carbon::parse((string) $sch['start_time'])->timezone('Asia/Jakarta')
+                : $now;
+            $upcomingSchedules[] = [
+                'calendar_id' => $sch['id'] ?? '',
+                'time'        => $start->format('H.i'),
+                'event_title' => (string) ($sch['event_title'] ?: ($sch['notes'] ?: 'Jadwal Konsultasi')),
+                'lawyer_name' => (string) ($sch['lawyer']['full_name'] ?? 'Tim Advokat'),
+                'event_type'  => (string) ($sch['event_type'] ?: ($sch['location'] ?: 'Terjadwal')),
+            ];
+        }
+
+        // Recent cases
+        $statusLabels = [
+            'DRAFT'       => 'Draft',
+            'ACTIVE'      => 'Aktif',
+            'IN_PROGRESS' => 'Dalam Proses',
+            'ON_HOLD'     => 'Ditunda',
+            'CLOSED'      => 'Selesai',
+            'ARCHIVED'    => 'Diarsipkan',
+            'REJECTED'    => 'Ditolak',
         ];
+        $rawRecentCases = is_array($data['recent_cases'] ?? null) ? $data['recent_cases'] : [];
+        $recentCases = [];
+        foreach ($rawRecentCases as $rc) {
+            if (!is_array($rc)) {
+                continue;
+            }
+            $st = strtoupper((string) ($rc['status'] ?? 'ACTIVE'));
+            $createdAt = !empty($rc['created_at'])
+                ? Carbon::parse((string) $rc['created_at'])->timezone('Asia/Jakarta')->locale('id')->translatedFormat('j M Y')
+                : '-';
+            $recentCases[] = [
+                'id'                 => $rc['id'] ?? '',
+                'booking_id'         => $rc['booking_id'] ?? null,
+                'case_code'          => (string) ($rc['case_number'] ?? '-'),
+                'consultation_title' => (string) ($rc['title'] ?? '-'),
+                'applicant_name'     => (string) ($rc['customer']['full_name'] ?? '-'),
+                'category_name'      => $this->formatSpecializationLabel((string) ($rc['case_category'] ?? 'PERDATA')),
+                'booking_status'     => $statusLabels[$st] ?? $st,
+                'created_at'         => $createdAt,
+            ];
+        }
 
         return view('admin.dashboard', compact(
             'admin',
@@ -156,6 +186,7 @@ class DashboardController extends Controller
             'metrics',
             'consultationTrends',
             'selectedTrendNote',
+            'scaleMax',
             'scheduleDate',
             'upcomingSchedules',
             'recentCases'

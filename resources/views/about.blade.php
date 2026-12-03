@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>About Us – Ketut Surya Putra &amp; Partners</title>
     <meta name="description" content="Kenali Ketut Surya Putra & Partners: founder dan partner yang mendampingi perkara Anda.">
     <link rel="icon" href="{{ asset('images/logo.png') }}">
@@ -16,7 +17,7 @@
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
     <link rel="stylesheet" href="{{ asset('css/about.css') }}">
 </head>
-<body class="page-inner" data-whatsapp="{{ $whatsapp }}">
+<body class="page-inner" data-whatsapp="{{ $whatsapp }}" data-consultation-url="{{ route('consultations.store') }}">
 
 {{-- ================= NAVBAR ================= --}}
 <header class="nav" id="nav">
@@ -70,7 +71,7 @@
             <h2 class="section-title">Founder</h2>
             <div class="founder__grid">
                 <figure class="founder__photo" data-reveal>
-                    <img src="{{ asset('images/lawyers/'.$founder['photo']) }}" alt="{{ $founder['name'] }}">
+                    <img src="{{ $founder['photo_url'] ?? asset('images/lawyers/'.$founder['photo']) }}" alt="{{ $founder['name'] }}">
                 </figure>
                 <div class="founder__info" data-reveal style="--d:.12s">
                     <h3>{{ $founder['name'] }}</h3>
@@ -95,7 +96,7 @@
                 @foreach ($partners as $i => $p)
                     <article class="pcard" data-reveal style="--d: {{ ($i % 2) * .12 }}s">
                         <div class="pcard__head">
-                            <img class="pcard__avatar" src="{{ asset('images/lawyers/'.$p['photo']) }}" alt="{{ $p['name'] }}">
+                            <img class="pcard__avatar" src="{{ $p['photo_url'] ?? asset('images/lawyers/'.$p['photo']) }}" alt="{{ $p['name'] }}">
                             <h3>{{ $p['name'] }}</h3>
                         </div>
                         <p class="bio">{{ $p['bio'] }}</p>
@@ -111,7 +112,6 @@
             </div>
         </div>
     </section>
-</main>
 
 {{-- ================= CONTACT ================= --}}
 <section class="contact" id="kontak">
@@ -127,8 +127,8 @@
             </a>
         </div>
         <div class="contact__links">
-            <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>0819-1904-4044</strong><span>↗</span></a>
-            <a href="mailto:ketutsuryaputraandpartners@gmail.com"><small>Email</small><strong>ketutsuryaputraandpartners@gmail.com</strong><span>↗</span></a>
+            <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>{{ $companyPhone ?? '0819-1904-4044' }}</strong><span>↗</span></a>
+            <a href="mailto:{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}"><small>Email</small><strong>{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}</strong><span>↗</span></a>
         </div>
     </div>
 </section>
@@ -145,6 +145,7 @@
         <h3 id="bookingTitle">Booking Konsultasi</h3>
         <p class="muted small">Isi data berikut, pesan akan dikirim ke WhatsApp tim kami.</p>
         <div class="field"><label for="bkName">Nama</label><input id="bkName" type="text" placeholder="Nama lengkap"></div>
+        <div class="field"><label for="bkContact">Email / No. WhatsApp</label><input id="bkContact" type="text" placeholder="08xxxxxxxxxx atau email@contoh.com"></div>
         <div class="field">
             <label for="bkTopic">Bidang hukum</label>
             <select id="bkTopic">
@@ -307,5 +308,6 @@
         }
     })();
 </script>
+<script src="{{ asset('js/landing.js') }}"></script>
 </body>
 </html>

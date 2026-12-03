@@ -44,7 +44,7 @@
                 </button>
                 <ul class="submenu">
                     <li><a href="{{ route('admin.konsultasionline.index') }}">Konsultasi Online</a></li>
-                    <li><a href="#">Jadwal Konsultasi</a></li>
+                    <li><a href="{{ route('admin.jadwal.index') }}">Jadwal Konsultasi</a></li>
                 </ul>
             </div>
 
@@ -151,6 +151,13 @@
                 </div>
             @endif
 
+            @if(session('error') || !empty($apiError))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') ?? $apiError }}</span>
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="alert-error">
                     <i class='bx bx-error-circle'></i>
@@ -248,7 +255,7 @@
                             </tr>
                         </thead>
                         <tbody id="faqTableBody">
-                            @foreach($faqs as $idx => $faq)
+                            @forelse($faqs as $idx => $faq)
                                 @php
                                     $isPublished = $faq['is_active'];
                                 @endphp
@@ -296,7 +303,13 @@
                                         </div>
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" style="text-align:center; padding: 28px; color: #667085;">
+                                        Belum ada data FAQ terdaftar.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>

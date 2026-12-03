@@ -141,6 +141,20 @@
                 </div>
             @endif
 
+            @if(session('error') || !empty($apiError))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') ?? $apiError }}</span>
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ $errors->first() }}</span>
+                </div>
+            @endif
+
             <!-- 3 SUMMARY CARDS -->
             <section class="summary-grid-3">
                 <div class="summary-card">
@@ -207,7 +221,7 @@
                             </tr>
                         </thead>
                         <tbody id="clientsTableBody">
-                            @foreach($clients as $index => $client)
+                            @forelse($clients as $index => $client)
                                 @php
                                     $isAktif = $client['account_status'] === 'Aktif';
                                 @endphp
@@ -238,7 +252,13 @@
                                         </button>
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" style="text-align:center; padding: 28px; color: #667085;">
+                                        Belum ada data klien terdaftar.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -258,7 +278,8 @@
             </section>
 
             <!-- PANEL BAWAH: ATUR ROLE -->
-            @php $firstClient = $clients[0]; @endphp
+            @php $firstClient = $clients[0] ?? null; @endphp
+            @if($firstClient)
             <section class="role-editor-card" id="roleEditorSection">
                 <div class="role-editor-top">
                     <div>
@@ -320,6 +341,16 @@
                     </div>
                 </form>
             </section>
+            @else
+            <section class="role-editor-card" id="roleEditorSection">
+                <div class="role-editor-top">
+                    <div>
+                        <h3>Atur role</h3>
+                        <p>Belum ada akun klien yang dapat diatur. Daftarkan klien baru terlebih dahulu.</p>
+                    </div>
+                </div>
+            </section>
+            @endif
         </main>
     </div>
 </div>

@@ -2,184 +2,185 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\LbhApiException;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
+use Illuminate\View\View;
 
 class DataRoleController extends Controller
 {
-    private function getDefaultRoles(): array
+    public function __construct(protected LbhApiService $api)
     {
-        return [
-            [
-                'role_id'     => 1,
-                'role_code'   => 'RL-001',
-                'role_name'   => 'Super Admin',
-                'status'      => 'Aktif',
-                'description' => 'Akses penuh ke seluruh pengaturan sistem, manajemen pengguna, dan hak akses.',
-                'permissions' => ['Dashboard', 'Kelola Jadwal', 'Kelola Konsultasi', 'Akses Pengguna', 'Manajemen Konten', 'Pusat Referensi'],
-            ],
-            [
-                'role_id'     => 2,
-                'role_code'   => 'RL-002',
-                'role_name'   => 'Admin',
-                'status'      => 'Aktif',
-                'description' => 'Mengelola operasional harian, verifikasi perkara, penugasan advokat, dan konten.',
-                'permissions' => ['Dashboard', 'Kelola Jadwal', 'Kelola Konsultasi', 'Akses Pengguna', 'Manajemen Konten', 'Pusat Referensi'],
-            ],
-            [
-                'role_id'     => 3,
-                'role_code'   => 'RL-003',
-                'role_name'   => 'Advokat (Lawyer)',
-                'status'      => 'Aktif',
-                'description' => 'Menangani perkara yang ditugaskan, jadwal sidang, dan unggah eksekusi kasus.',
-                'permissions' => ['Dashboard', 'Kelola Jadwal', 'Kelola Konsultasi', 'Pusat Referensi'],
-            ],
-            [
-                'role_id'     => 4,
-                'role_code'   => 'RL-004',
-                'role_name'   => 'Editor Konten',
-                'status'      => 'Aktif',
-                'description' => 'Mengelola publikasi artikel kegiatan, layanan hukum, dan daftar FAQ.',
-                'permissions' => ['Dashboard', 'Manajemen Konten', 'Pusat Referensi'],
-            ],
-            [
-                'role_id'     => 5,
-                'role_code'   => 'RL-005',
-                'role_name'   => 'Petugas Layanan',
-                'status'      => 'Aktif',
-                'description' => 'Memantau antrean konsultasi online dan membantu verifikasi berkas awal klien.',
-                'permissions' => ['Dashboard', 'Kelola Jadwal', 'Kelola Konsultasi'],
-            ],
-            [
-                'role_id'     => 6,
-                'role_code'   => 'RL-006',
-                'role_name'   => 'Staf',
-                'status'      => 'Nonaktif',
-                'description' => 'Akses terbatas untuk dukungan administrasi umum kantor hukum.',
-                'permissions' => ['Dashboard'],
-            ],
-        ];
     }
 
-    private function getRolesSession(): array
-    {
-        if (!session()->has('admin_roles_list')) {
-            session(['admin_roles_list' => $this->getDefaultRoles()]);
-        }
-        return session('admin_roles_list');
-    }
+    /**
+     * Daftar 6 modul hak akses standar pada UI Data Role.
+     */
+    private const DEFAULT_MODULES = [
+        'Dashboard',
+        'Kelola Jadwal',
+        'Konsultasi',
+        'Perkara',
+        'Pengguna',
+        'Konten',
+    ];
 
-    private function generateNextRoleCode(array $roles): string
+    /**
+     * Halaman Data Role (GET /admin/role) -> GET /roles
+     */
+    public function index(): View
     {
-        $maxNum = 0;
-        foreach ($roles as $r) {
-            $num = (int) str_replace('RL-', '', $r['role_code']);
-            if ($num > $maxNum) {
-                $maxNum = $num;
+        $admin = $this->resolveAdminProfile();
+        $apiError = null;
+        $roles = [];
+
+        try {
+            $response = $this->api->get('/roles', ['limit' => 100]);
+            $rawRoles = is_array($response['data'] ?? null) ? $response['data'] : [];
+
+            foreach ($rawRoles as $item) {
+                $statusRaw = strtoupper((string) ($item['status'] ?? 'ACTIVE'));
+                $roles[] = [
+                    'role_id' => (string) ($item['id'] ?? ''),
+                    'role_code' => (string) ($item['role_code'] ?? ''),
+                    'role_name' => (string) ($item['role_name'] ?? ''),
+                    'status' => $statusRaw === 'ACTIVE' ? 'Aktif' : 'Nonaktif',
+                    'description' => (string) ($item['description'] ?? ''),
+                    'permissions' => is_array($item['permissions'] ?? null)
+                        ? array_values(array_map('strval', $item['permissions']))
+                        : [],
+                ];
             }
+        } catch (LbhApiException $e) {
+            $apiError = $e->friendlyMessage();
         }
-        return 'RL-' . str_pad((string) ($maxNum + 1), 3, '0', STR_PAD_LEFT);
-    }
 
-    public function index()
-    {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin · RL-002',
-            'initial'   => 'A',
-        ];
-
-        $roles = $this->getRolesSession();
-        $nextRoleCode = $this->generateNextRoleCode($roles);
-
-        $modules = [
-            'Dashboard',
-            'Kelola Jadwal',
-            'Kelola Konsultasi',
-            'Akses Pengguna',
-            'Manajemen Konten',
-            'Pusat Referensi',
-        ];
+        $total = count($roles);
+        $active = count(array_filter($roles, fn ($r) => $r['status'] === 'Aktif'));
+        $inactive = $total - $active;
 
         $stats = [
-            'total'    => count($roles),
-            'active'   => count(array_filter($roles, fn($r) => $r['status'] === 'Aktif')),
-            'inactive' => count(array_filter($roles, fn($r) => $r['status'] === 'Nonaktif')),
+            'total' => $total,
+            'active' => $active,
+            'inactive' => $inactive,
         ];
+
+        $nextRoleCode = $this->generateNextRoleCode($roles);
+        $modules = self::DEFAULT_MODULES;
 
         return view('admin.role.index', compact(
             'admin',
             'roles',
+            'stats',
             'nextRoleCode',
             'modules',
-            'stats'
+            'apiError'
         ));
     }
 
-    public function store(Request $request)
+    /**
+     * Simpan Role Baru (POST /admin/role) -> POST /roles
+     */
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'role_name'   => ['required', 'string', 'max:100'],
-            'status'      => ['required', 'string', 'in:Aktif,Nonaktif'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'permissions' => ['nullable', 'array'],
+            'role_name' => 'required|string|min:2|max:100',
+            'status' => 'required|in:Aktif,Nonaktif',
+            'description' => 'nullable|string|max:500',
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'string',
+        ], [
+            'role_name.required' => 'Nama role wajib diisi.',
+            'role_name.min' => 'Nama role minimal 2 karakter.',
         ]);
 
-        $roles = $this->getRolesSession();
-        $newCode = $this->generateNextRoleCode($roles);
-
-        $roles[] = [
-            'role_id'     => count($roles) + 1,
-            'role_code'   => $newCode,
-            'role_name'   => $validated['role_name'],
-            'status'      => $validated['status'],
-            'description' => $validated['description'] ?? '',
-            'permissions' => $validated['permissions'] ?? ['Dashboard'],
+        $payload = [
+            'role_name' => trim($validated['role_name']),
+            'status' => $validated['status'] === 'Aktif' ? 'ACTIVE' : 'INACTIVE',
+            'description' => trim((string) ($validated['description'] ?? '')),
+            'permissions' => array_values($validated['permissions'] ?? []),
         ];
 
-        session(['admin_roles_list' => $roles]);
+        try {
+            $created = $this->api->post('/roles', $payload);
+            $code = (string) ($created['data']['role_code'] ?? '');
+            $suffix = $code !== '' ? " ({$code})" : '';
 
-        return redirect()
-            ->route('admin.role.index')
-            ->with('success', "Role \"{$validated['role_name']}\" ({$newCode}) berhasil ditambahkan.");
+            return redirect()->route('admin.role.index')
+                ->with('success', 'Role "' . $validated['role_name'] . '"' . $suffix . ' berhasil ditambahkan.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
     }
 
-    public function update(Request $request, string $roleCode)
+    /**
+     * Perbarui Role & Hak Akses (PUT /admin/role/{roleCode}) -> PUT /roles/:id
+     */
+    public function update(Request $request, string $roleCode): RedirectResponse
     {
         $validated = $request->validate([
-            'role_name'   => ['required', 'string', 'max:100'],
-            'status'      => ['required', 'string', 'in:Aktif,Nonaktif'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'permissions' => ['nullable', 'array'],
+            'role_name' => 'required|string|min:2|max:100',
+            'status' => 'required|in:Aktif,Nonaktif',
+            'description' => 'nullable|string|max:500',
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'string',
         ]);
 
-        $roles = $this->getRolesSession();
-        foreach ($roles as &$role) {
-            if ($role['role_code'] === $roleCode) {
-                $role['role_name']   = $validated['role_name'];
-                $role['status']      = $validated['status'];
-                $role['description'] = $validated['description'] ?? '';
-                $role['permissions'] = $validated['permissions'] ?? [];
-                break;
-            }
+        $payload = [
+            'role_name' => trim($validated['role_name']),
+            'status' => $validated['status'] === 'Aktif' ? 'ACTIVE' : 'INACTIVE',
+            'description' => trim((string) ($validated['description'] ?? '')),
+            'permissions' => array_values($validated['permissions'] ?? []),
+        ];
+
+        try {
+            $this->api->put("/roles/{$roleCode}", $payload);
+
+            return redirect()->route('admin.role.index')
+                ->with('success', 'Role ' . $roleCode . ' (' . $validated['role_name'] . ') berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
         }
-        unset($role);
-
-        session(['admin_roles_list' => $roles]);
-
-        return redirect()
-            ->route('admin.role.index')
-            ->with('success', "Role {$roleCode} ({$validated['role_name']}) berhasil diperbarui.");
     }
 
-    public function destroy(string $roleCode)
+    /**
+     * Hapus Role (DELETE /admin/role/{roleCode}) -> DELETE /roles/:id
+     */
+    public function destroy(string $roleCode): RedirectResponse
     {
-        $roles = $this->getRolesSession();
-        $roles = array_values(array_filter($roles, fn($r) => $r['role_code'] !== $roleCode));
-        session(['admin_roles_list' => $roles]);
+        try {
+            $this->api->delete("/roles/{$roleCode}");
 
-        return redirect()
-            ->route('admin.role.index')
-            ->with('success', "Role {$roleCode} berhasil dihapus.");
+            return redirect()->route('admin.role.index')
+                ->with('success', 'Role ' . $roleCode . ' berhasil dihapus.');
+        } catch (LbhApiException $e) {
+            return back()->with('error', $e->friendlyMessage());
+        }
+    }
+
+    private function generateNextRoleCode(array $roles): string
+    {
+        $maxNumber = 0;
+        foreach ($roles as $r) {
+            if (preg_match('/RL-(\d+)/', (string) ($r['role_code'] ?? ''), $matches)) {
+                $maxNumber = max($maxNumber, (int) $matches[1]);
+            }
+        }
+
+        return 'RL-' . str_pad((string) ($maxNumber + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    private function resolveAdminProfile(): array
+    {
+        $sessionUser = Session::get('admin_user') ?? Session::get('user') ?? [];
+        $fullName = (string) ($sessionUser['full_name'] ?? 'Admin Utama');
+
+        return [
+            'full_name' => $fullName,
+            'initial' => strtoupper(substr(trim($fullName), 0, 1)) ?: 'A',
+        ];
     }
 }

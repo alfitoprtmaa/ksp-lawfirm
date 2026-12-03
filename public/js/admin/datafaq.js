@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (showingText) {
             showingText.textContent = visible > 0
-                ? `Menampilkan 1–${visible} dari 24 FAQ`
+                ? `Menampilkan 1–${visible} dari ${rows.length} FAQ`
                 : 'Tidak ada FAQ yang sesuai filter';
         }
     }

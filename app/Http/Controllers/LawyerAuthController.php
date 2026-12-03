@@ -2,46 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\LbhApiException;
+use App\Services\LbhApiService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class LawyerAuthController extends Controller
 {
-    private function getDummyLawyers(): array
+    public function __construct(protected LbhApiService $api)
     {
-        return [
-            [
-                'lawyer_id'        => 3,
-                'role_id'          => 2, // Role: Lawyer
-                'role_name'        => 'Lawyer',
-                'full_name'        => 'Adv. Adi Pratama, S.H., M.H.',
-                'email'            => 'adi.pratama@ksp-law.id',
-                'password_hash'    => 'password123',
-                'specialization'   => 'Hukum Perdata & Sengketa Pertanahan',
-                'self_description' => 'Advokat senior dengan pengalaman lebih dari 10 tahun menangani sengketa pertanahan, waris, dan perdata umum.',
-                'account_status'   => 'active',
-                'created_at'       => '2026-09-01 08:00:00',
-            ],
-            [
-                'lawyer_id'        => 4,
-                'role_id'          => 2,
-                'role_name'        => 'Lawyer',
-                'full_name'        => 'Adv. Larasati Putri, S.H.',
-                'email'            => 'larasati@ksp-law.id',
-                'password_hash'    => 'password123',
-                'specialization'   => 'Hukum Bisnis & Kontrak Korporasi',
-                'self_description' => 'Spesialis penyusunan perjanjian komersial, wanprestasi bisnis, dan penyelesaian sengketa hubungan industrial.',
-                'account_status'   => 'inactive',
-                'created_at'       => '2026-09-10 10:30:00',
-            ],
-        ];
     }
 
-    public function showLoginForm()
+    public function showLoginForm(): View|RedirectResponse
     {
+        if (session('access_token') && strtoupper((string) session('user.role')) === 'LAWYER') {
+            return redirect()->route('lawyer.index');
+        }
+
         return view('lawyer.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
             'email'    => ['required', 'email'],
@@ -52,30 +34,58 @@ class LawyerAuthController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $lawyer = collect($this->getDummyLawyers())
-            ->firstWhere('email', $credentials['email']);
+        try {
+            $response = $this->api->post('/auth/login', [
+                'email'    => $credentials['email'],
+                'password' => $credentials['password'],
+            ], false);
 
-        if (!$lawyer || $lawyer['password_hash'] !== $credentials['password']) {
+            $data = $response['data'] ?? [];
+            $user = $data['user'] ?? [];
+            $tokens = $data['tokens'] ?? [];
+
+            if (strtoupper((string) ($user['role'] ?? '')) !== 'LAWYER') {
+                return back()
+                    ->withInput($request->only('email'))
+                    ->with('error', 'Akun ini tidak memiliki hak akses Portal Advokat.');
+            }
+
+            $meProfile = null;
+            if (!empty($tokens['access_token'])) {
+                try {
+                    $meResponse = $this->api->get('/auth/me', [], true, (string) $tokens['access_token']);
+                    $meProfile = $meResponse['data'] ?? null;
+                } catch (\Throwable) {
+                }
+            }
+
+            $this->api->storeAuthSession($user, $tokens, is_array($meProfile) ? $meProfile : null);
+            $request->session()->regenerate();
+
+            return redirect()->route('lawyer.index');
+        } catch (LbhApiException $e) {
             return back()
                 ->withInput($request->only('email'))
-                ->with('error', 'Email atau kata sandi advokat tidak sesuai.');
+                ->with('error', $e->friendlyMessage());
         }
-
-        if ($lawyer['account_status'] !== 'active') {
-            return back()
-                ->withInput($request->only('email'))
-                ->with('error', 'Akun advokat Anda berstatus nonaktif. Silakan hubungi administrator.');
-        }
-
-        session(['lawyer_user' => $lawyer]);
-
-        return redirect()->route('lawyer.index');
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
-        $request->session()->forget('lawyer_user');
+        try {
+            if ($request->session()->has('access_token')) {
+                $this->api->post('/auth/logout', []);
+            }
+        } catch (\Throwable) {
+            // Proceed with local logout regardless of remote token state
+        }
 
-        return redirect()->route('lawyer.login');
+        $this->api->clearAuthSession();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()
+            ->route('lawyer.login')
+            ->with('success', 'Anda telah keluar dari Portal Advokat.');
     }
 }

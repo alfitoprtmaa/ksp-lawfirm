@@ -70,7 +70,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    goToTab(0);
+    const trackingCard = document.querySelector('.tracking-main-card');
+    const initialStage = trackingCard ? parseInt(trackingCard.dataset.initialStage || '1', 10) : 1;
+    const initialIndex = Math.max(0, Math.min(totalSteps - 1, (isNaN(initialStage) ? 1 : initialStage) - 1));
+    if (totalSteps > 0) {
+        goToTab(initialIndex);
+    }
 
     // 3. Modal 1: Detail Perkembangan Perkara (Tahap 3 - Proses Perkara)
     const execModal = document.getElementById('execModalBackdrop');

@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (showingText) {
             showingText.textContent = visible > 0
-                ? `Menampilkan 1–${visible} dari 42 data`
+                ? `Menampilkan 1–${visible} dari ${rows.length} data`
                 : 'Tidak ada data advokat yang sesuai';
         }
     }
@@ -130,8 +130,18 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('edit_self_description').value = data.self_description || '';
             document.getElementById('edit_linkedin_url').value = data.linkedin_url || '';
 
+            const editStatusEl = document.getElementById('edit_status');
+            if (editStatusEl) {
+                editStatusEl.value = data.account_status === 'Nonaktif' ? 'Nonaktif' : 'Aktif';
+            }
+
             if (editPhotoPreview) {
-                editPhotoPreview.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(data.full_name || 'Adv')}&background=6B2130&color=fff`;
+                const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(data.full_name || 'Adv')}&background=6B2130&color=fff`;
+                editPhotoPreview.src = data.photo_url || fallbackAvatar;
+                editPhotoPreview.onerror = function () {
+                    this.onerror = null;
+                    this.src = fallbackAvatar;
+                };
             }
 
             // Set Radio Role Pengguna
@@ -139,16 +149,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 radio.checked = (radio.value === (data.role_name || 'Lawyer'));
             });
 
-            // Set Checkbox Artikel Terkait
-            const selectedArticles = data.article_ids || [];
+            // Set Checkbox Artikel Terkait (UUID string comparison)
+            const selectedArticles = (data.article_ids || []).map(String);
             if (editPicker) {
                 editPicker.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-                    cb.checked = selectedArticles.includes(parseInt(cb.value, 10));
+                    cb.checked = selectedArticles.includes(String(cb.value));
                 });
                 updatePickerLabel(editPicker);
             }
 
             openModal('editLawyerModal');
+        });
+    });
+
+    // Safe confirmation for deactivate/delete forms
+    document.querySelectorAll('.delete-lawyer-form').forEach(form => {
+        form.addEventListener('submit', function (e) {
+            const msg = this.getAttribute('data-confirm') || 'Nonaktifkan akun advokat ini?';
+            if (!confirm(msg)) {
+                e.preventDefault();
+            }
         });
     });
 

@@ -54,9 +54,9 @@
                     <i class='bx bx-chevron-down chevron'></i>
                 </button>
                 <ul class="submenu">
-                    <li><a href="#">Data Advokat</a></li>
-                    <li><a href="#">Data Role</a></li>
-                    <li><a href="#">Data Pengguna</a></li>
+                    <li><a href="{{ route('admin.advokat.index') }}">Data Advokat</a></li>
+                    <li><a href="{{ route('admin.role.index') }}">Data Role</a></li>
+                    <li><a href="{{ route('admin.klien.index') }}">Data Klien</a></li>
                 </ul>
             </div>
 
@@ -69,13 +69,13 @@
                     <i class='bx bx-chevron-down chevron'></i>
                 </button>
                 <ul class="submenu">
-                    <li><a href="#">Data Layanan</a></li>
-                    <li><a href="#">Data Artikel Kegiatan</a></li>
-                    <li><a href="#">Data FAQ</a></li>
+                    <li><a href="{{ route('admin.layanan.index') }}">Data Layanan</a></li>
+                    <li><a href="{{ route('admin.artikel.index') }}">Data Artikel Kegiatan</a></li>
+                    <li><a href="{{ route('admin.faq.index') }}">Data FAQ</a></li>
                 </ul>
             </div>
 
-            <a href="#" class="nav-item">
+            <a href="{{ route('admin.referensi.index') }}" class="nav-item">
                 <i class='bx bx-book-open nav-icon'></i>
                 <span>Kelola Pusat Referensi</span>
             </a>
@@ -197,7 +197,7 @@
                                             <span>{{ $doc['file_size'] }}</span>
                                         </div>
                                     </div>
-                                    <a href="#" class="btn-download-att" title="Unduh {{ $doc['document_name'] }}">
+                                    <a href="{{ $doc['download_url'] ?? '#' }}" class="btn-download-att" title="Unduh {{ $doc['document_name'] }}">
                                         <i class='bx bx-download'></i>
                                     </a>
                                 </div>
@@ -246,7 +246,7 @@
                 <button type="button" class="btn-outline-maroon" id="btnOpenRevisionModal">
                     Minta perbaikan
                 </button>
-                <a href="{{ route('admin.perkara.seleksi', $case['case_code']) }}" class="btn-maroon btn-wide">
+                <a href="{{ route('admin.perkara.seleksi', $case['booking_id']) }}" class="btn-maroon btn-wide">
                     ACC &amp; lanjut ke seleksi
                 </a>
             </div>
@@ -266,7 +266,7 @@
                 <i class='bx bx-x'></i>
             </button>
         </div>
-        <form action="{{ route('admin.perkara.revisi', $case['case_code']) }}" method="POST">
+        <form action="{{ route('admin.perkara.revisi', $case['booking_id']) }}" method="POST">
             @csrf
             <div class="modal-body">
                 <label for="revision_note">Catatan perbaikan *</label>

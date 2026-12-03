@@ -2,40 +2,95 @@
 
 namespace App\Http\Controllers;
 
-/**
- * DATA DUMMY untuk halaman Artikel. Backend: ganti dengan data dari database.
- * Pencarian, filter kategori, urutan, dan pagination saat ini dikerjakan di browser (public/js/articles.js).
- */
+use App\Http\Controllers\Concerns\FetchesPublicApiData;
+use App\Services\LbhApiService;
+use Carbon\Carbon;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
 class ArticlesController extends Controller
 {
-    public function index()
+    use FetchesPublicApiData;
+
+    public function __construct(protected LbhApiService $api)
     {
-        $article = fn ($category, $min, $title, $excerpt, $date) => [
-            'category' => $category, 'minutes' => $min, 'title' => $title,
-            'excerpt' => $excerpt, 'date' => $date, 'url' => '#',
+    }
+
+    public function index(): View
+    {
+        $company = $this->fetchCompanyProfile($this->api);
+        $areas = $this->fetchLegalFieldNames($this->api);
+
+        $rawArticles = $this->api->getData('/articles', ['limit' => 50, 'status' => 'PUBLISHED'], false, []);
+        $articles = [];
+        $categorySet = [];
+
+        if (is_array($rawArticles)) {
+            foreach ($rawArticles as $art) {
+                if (!is_array($art)) {
+                    continue;
+                }
+                $category = (string) ($art['category'] ?: 'Wawasan Hukum');
+                $categorySet[$category] = true;
+
+                $contentText = strip_tags((string) ($art['content'] ?? ''));
+                $wordCount = str_word_count($contentText);
+                $minutes = max(1, (int) ceil($wordCount / 180));
+
+                $rawDate = $art['published_at'] ?? ($art['created_at'] ?? null);
+                $dateStr = $rawDate ? Carbon::parse((string) $rawDate)->format('Y-m-d') : date('Y-m-d');
+
+                $articles[] = [
+                    'id'        => $art['id'] ?? null,
+                    'slug'      => $art['slug'] ?? '',
+                    'category'  => $category,
+                    'minutes'   => $minutes,
+                    'title'     => (string) ($art['title'] ?? 'Artikel Hukum'),
+                    'excerpt'   => (string) ($art['excerpt'] ?: Str::limit($contentText, 160)),
+                    'content'   => (string) ($art['content'] ?? ''),
+                    'date'      => $dateStr,
+                    'image'     => 'Ilustrasi_hukum.png',
+                    'image_url' => $this->api->assetUrl($art['cover_image_url'] ?? null, asset('images/Ilustrasi_hukum.png')),
+                    'author'    => (string) ($art['author_name'] ?? ($art['admin']['full_name'] ?? 'Tim Redaksi KSP')),
+                    'url'       => '#artikel-' . ($art['slug'] ?? ($art['id'] ?? '')),
+                ];
+            }
+        }
+
+        $first = $articles[0] ?? null;
+        $featured = $first ? [
+            'kicker'    => $first['category'],
+            'title'     => $first['title'],
+            'excerpt'   => $first['excerpt'],
+            'image'     => $first['image'],
+            'image_url' => $first['image_url'],
+            'caption'   => 'Ditulis oleh ' . $first['author'] . ' • ' . $first['date'],
+            'url'       => $first['url'],
+        ] : [
+            'kicker'    => 'Wawasan Hukum',
+            'title'     => 'Belum ada artikel dipublikasikan',
+            'excerpt'   => 'Informasi dan panduan hukum terbaru akan segera hadir di sini.',
+            'image'     => 'Ilustrasi_hukum.png',
+            'image_url' => asset('images/Ilustrasi_hukum.png'),
+            'caption'   => 'Ketut Surya Putra & Partners',
+            'url'       => '#jelajah',
         ];
 
+        $categories = array_keys($categorySet);
+
         return view('articles', [
-            'whatsapp' => '6281919044044',
-            'areas' => array_map('trim', explode('|', 'Bankruptcy and Insolvency|Civil Litigation and Dispute Resolution|Criminal Defense Litigation|Administrative Litigation and Dispute Resolution|Medical and Healthcare|Arbitration|Corporate and Commerce|Customs and Excise|Banking and Finance|Property|Intellectual Property|Labour and Employment|Mining|Taxation|Licensing and Compliance|Media and Communication|Insurance')),
-            'intro' => ['Memahami hukum. Membela hak.', 'Informasi, panduan praktis, dan cerita pendampingan untuk membantu Anda mengambil langkah yang tepat.'],
-            'featured' => [
-                'kicker' => 'Keadilan Buruh',
-                'title' => 'Tuntutan Pesangon Adil: Kolektif Buruh Pabrik Tekstil Tangerang',
-                'excerpt' => 'Setelah perusahaan mengumumkan kebangkrutan palsu dan menolak bayar pesangon, Ruang Adil mendampingi 84 pekerja menuntut hak mereka di PHI. Setelah 6 bulan litigasi, buruh berhasil mendapatkan 100% hak-hak normatif senilai Rp 1.8 Miliar.',
-                'image' => 'news-1.jpg',
-                'caption' => 'Sorotan tentang hak pekerja dan pendampingan hukum.',
-                'url' => '#',
+            'whatsapp'       => $company['whatsapp'],
+            'companyEmail'   => $company['email'],
+            'companyPhone'   => $company['phone_display'],
+            'companyProfile' => $company,
+            'areas'          => $areas,
+            'intro'          => [
+                'Memahami hukum. Membela hak.',
+                'Informasi, panduan praktis, dan cerita pendampingan untuk membantu Anda mengambil langkah yang tepat.',
             ],
-            'categories' => ['Ketenagakerjaan', 'Perdata', 'Pidana', 'Bisnis & usaha'],
-            'articles' => [
-                $article('Ketenagakerjaan', 5, 'Memahami hak pekerja saat terjadi PHK', 'Kenali dokumen, hak normatif, dan langkah awal yang perlu disiapkan ketika menghadapi pemutusan hubungan kerja.', '2026-11-05'),
-                $article('Perdata', 6, 'Sengketa tanah: mulai dari mana?', 'Panduan awal menyiapkan bukti kepemilikan, mencatat kronologi, dan memahami pilihan penyelesaian sengketa.', '2026-10-28'),
-                $article('Pidana', 4, 'Hak Anda saat menjalani pemeriksaan hukum', 'Pahami pentingnya pendampingan hukum serta hal-hal yang perlu diperhatikan sebelum memberikan keterangan.', '2026-10-20'),
-                $article('Bisnis & usaha', 5, 'Sebelum menandatangani perjanjian kerja sama', 'Pelajari bagian penting dalam kontrak, dari ruang lingkup pekerjaan hingga mekanisme penyelesaian perselisihan.', '2026-10-12'),
-                $article('Perdata', 4, 'Menyelesaikan sengketa melalui mediasi', 'Mengenal proses mediasi, persiapan yang dibutuhkan, dan peran kesepakatan dalam penyelesaian perkara.', '2026-10-03'),
-                $article('Ketenagakerjaan', 5, 'Mendokumentasikan masalah di tempat kerja', 'Cara menyusun kronologi dan menyimpan dokumen agar konsultasi mengenai persoalan kerja lebih terarah.', '2026-09-24'),
-            ],
+            'featured'       => $featured,
+            'categories'     => $categories,
+            'articles'       => $articles,
         ]);
     }
 }
