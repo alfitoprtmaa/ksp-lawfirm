@@ -47,7 +47,7 @@
                 </button>
                 <ul class="submenu">
                     <li><a href="{{ route('admin.konsultasionline.index') }}">Konsultasi Online</a></li>
-                    <li><a href="#">Jadwal Konsultasi</a></li>
+                    <li><a href="{{ route('admin.jadwal.index') }}">Jadwal Konsultasi</a></li>
                 </ul>
             </div>
 
@@ -154,6 +154,13 @@
                 </div>
             @endif
 
+            @if(session('error') || !empty($apiError))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') ?? $apiError }}</span>
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="alert-error">
                     <i class='bx bx-error-circle'></i>
@@ -252,13 +259,13 @@
                             </tr>
                         </thead>
                         <tbody id="lawyersTableBody">
-                            @foreach($lawyers as $lawyer)
+                            @forelse($lawyers as $lawyer)
                                 <tr data-search="{{ strtolower($lawyer['full_name'] . ' ' . $lawyer['specialization']) }}"
                                     data-spec="{{ $lawyer['specialization'] }}"
                                     data-status="{{ $lawyer['account_status'] }}">
                                     <td class="col-photo">
                                         <img
-                                            src="{{ asset($lawyer['photo_path']) }}"
+                                            src="{{ $lawyer['photo_url'] }}"
                                             alt="{{ $lawyer['full_name'] }}"
                                             class="lawyer-table-avatar"
                                             onerror="this.src='https://ui-avatars.com/api/?name={{ urlencode($lawyer['full_name']) }}&background=6B2130&color=fff'"
@@ -275,7 +282,7 @@
                                     </td>
                                     <td class="col-linkedin">
                                         @if(!empty($lawyer['linkedin_url']))
-                                            <a href="{{ $lawyer['linkedin_url'] }}" target="_blank" class="linkedin-link">
+                                            <a href="{{ $lawyer['linkedin_url'] }}" target="_blank" rel="noopener noreferrer" class="linkedin-link">
                                                 {{ $lawyer['linkedin_display'] }}
                                             </a>
                                         @else
@@ -296,17 +303,23 @@
                                             <form action="{{ route('admin.advokat.destroy', $lawyer['lawyer_id']) }}"
                                                   method="POST"
                                                   class="delete-lawyer-form"
-                                                  onsubmit="return confirm('Hapus data advokat {{ $lawyer['full_name'] }}?')">
+                                                  data-confirm="Nonaktifkan akun advokat {{ $lawyer['full_name'] }}?">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn-icon-delete" title="Hapus Advokat">
+                                                <button type="submit" class="btn-icon-delete" title="Nonaktifkan Advokat">
                                                     <i class='bx bx-trash'></i>
                                                 </button>
                                             </form>
                                         </div>
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" style="text-align:center; padding: 28px; color: #667085;">
+                                        Belum ada data advokat terdaftar.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -387,12 +400,26 @@
                 <div class="form-row-2">
                     <div class="form-group">
                         <label for="add_phone">Nomor telepon *</label>
-                        <input type="text" id="add_phone" name="phone" class="form-control" placeholder="Contoh: 0812-3456-7890" required>
+                        <input type="text" id="add_phone" name="phone" class="form-control" placeholder="Contoh: 0812-3456-7890" value="{{ old('phone') }}" required>
                     </div>
 
                     <div class="form-group">
                         <label for="add_email">Email *</label>
-                        <input type="email" id="add_email" name="email" class="form-control" placeholder="Contoh: nama@lawfirm.id" required>
+                        <input type="email" id="add_email" name="email" class="form-control" placeholder="Contoh: nama@lawfirm.id" value="{{ old('email') }}" required>
+                    </div>
+                </div>
+
+                <!-- Kata Sandi Awal & Wilayah -->
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="add_password">Kata sandi awal *</label>
+                        <input type="password" id="add_password" name="password" class="form-control" placeholder="Minimal 8 karakter" minlength="8" required>
+                        <span class="field-hint">Digunakan advokat untuk login ke portal lawyer.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="add_region">Wilayah praktik</label>
+                        <input type="text" id="add_region" name="region" class="form-control" placeholder="Contoh: Jakarta Selatan" value="{{ old('region') }}">
                     </div>
                 </div>
 
@@ -562,11 +589,24 @@
                     <textarea id="edit_self_description" name="self_description" rows="3" class="form-control"></textarea>
                 </div>
 
-                <!-- LinkedIn (Opsional) -->
-                <div class="form-group">
-                    <label for="edit_linkedin_url">LinkedIn (opsional)</label>
-                    <input type="url" id="edit_linkedin_url" name="linkedin_url" class="form-control" placeholder="https://www.linkedin.com/in/username">
-                    <span class="field-hint">Gunakan URL profil LinkedIn lengkap. Boleh dikosongkan.</span>
+                <!-- LinkedIn & Status Akun -->
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="edit_linkedin_url">LinkedIn (opsional)</label>
+                        <input type="url" id="edit_linkedin_url" name="linkedin_url" class="form-control" placeholder="https://www.linkedin.com/in/username">
+                        <span class="field-hint">Gunakan URL profil LinkedIn lengkap. Boleh dikosongkan.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edit_status">Status Akun</label>
+                        <div class="select-wrapper">
+                            <select id="edit_status" name="account_status" class="form-control">
+                                <option value="Aktif">Aktif</option>
+                                <option value="Nonaktif">Nonaktif</option>
+                            </select>
+                            <i class='bx bx-chevron-down'></i>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Artikel Terkait -->

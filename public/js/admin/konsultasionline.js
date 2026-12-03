@@ -57,8 +57,23 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('detailConsultDesc').textContent = item.description || '-';
 
         const meetLinkEl = document.getElementById('detailConsultMeetLink');
-        meetLinkEl.textContent = item.meet_link;
-        meetLinkEl.href = item.meet_link;
+        if (meetLinkEl) {
+            meetLinkEl.textContent = item.meet_link || 'Belum dibuat';
+            meetLinkEl.href = item.meet_link || '#';
+        }
+
+        const meetForm = document.getElementById('meetLinkUpdateForm');
+        if (meetForm) {
+            meetForm.action = item.meet_link_update_url || '';
+            const linkIn = document.getElementById('meetLinkInput');
+            const dateIn = document.getElementById('meetScheduledDate');
+            const timeIn = document.getElementById('meetScheduledTime');
+            const lwSel = document.getElementById('meetLawyerSelect');
+            if (linkIn) linkIn.value = item.meet_link || '';
+            if (dateIn) dateIn.value = item.scheduled_date_raw || '';
+            if (timeIn) timeIn.value = item.scheduled_time_raw || '';
+            if (lwSel) lwSel.value = item.lawyer_id || '';
+        }
 
         modal.classList.add('show');
         document.body.classList.add('modal-open');
@@ -86,21 +101,28 @@ document.addEventListener('DOMContentLoaded', function () {
                 </tr>
             `;
         } else {
+            const esc = (v) => String(v ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+
             pageItems.forEach(item => {
                 const badgeClass = item.email_status === 'Terkirim' ? 'badge-sent' : 'badge-pending';
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td>
-                        <span class="cell-primary">${item.title}</span>
-                        <span class="cell-sub">${item.email}</span>
+                        <span class="cell-primary">${esc(item.title)}</span>
+                        <span class="cell-sub">${esc(item.email)}</span>
                     </td>
                     <td>
-                        <span class="cell-primary">${item.consultation_date}</span>
-                        <span class="cell-sub">${item.consultation_time}</span>
+                        <span class="cell-primary">${esc(item.consultation_date)}</span>
+                        <span class="cell-sub">${esc(item.consultation_time)}</span>
                     </td>
-                    <td>${item.duration}</td>
+                    <td>${esc(item.duration)}</td>
                     <td>
-                        <span class="email-badge ${badgeClass}">${item.email_status}</span>
+                        <span class="email-badge ${badgeClass}">${esc(item.email_status)}</span>
                     </td>
                     <td class="text-right">
                         <button type="button" class="btn-view-detail">Lihat detail</button>

@@ -2,199 +2,335 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\LbhApiException;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class DataArtikelController extends Controller
 {
-    private function getCategories(): array
+    public function __construct(protected LbhApiService $api)
     {
-        return ['Seminar', 'Workshop', 'Sosialisasi', 'Pelatihan', 'Edukasi'];
     }
 
-    private function getDefaultArticles(): array
-    {
-        return [
-            [
-                'article_id'     => 1,
-                'admin_id'       => 1,
-                'title'          => 'Seminar Perlindungan Hukum di Era Digital',
-                'summary'        => 'Diskusi perlindungan data dan hak masyarakat digital.',
-                'category'       => 'Seminar',
-                'status'         => 'Dipublikasikan',
-                'author_name'    => 'Admin',
-                'article_image'  => null,
-                'article_body'   => '<p>Perkembangan teknologi digital membawa tantangan baru dalam perlindungan data pribadi dan privasi masyarakat. Melalui seminar ini, tim advokat membahas langkah preventif serta hak-hak warga negara sesuai UU Perlindungan Data Pribadi.</p>',
-                'published_date' => '10 Nov 2026',
-                'updated_note'   => 'Oleh Admin',
-            ],
-            [
-                'article_id'     => 2,
-                'admin_id'       => 1,
-                'title'          => 'Workshop Penyusunan Kontrak Bisnis',
-                'summary'        => 'Pelatihan menyusun perjanjian bisnis yang aman.',
-                'category'       => 'Workshop',
-                'status'         => 'Dipublikasikan',
-                'author_name'    => 'Admin',
-                'article_image'  => null,
-                'article_body'   => '<p>Workshop praktis bagi pelaku UMKM dan perusahaan rintisan untuk memahami struktur perjanjian kerja sama, klausul wanprestasi, hingga mekanisme penyelesaian sengketa.</p>',
-                'published_date' => '09 Nov 2026',
-                'updated_note'   => 'Oleh Admin',
-            ],
-            [
-                'article_id'     => 3,
-                'admin_id'       => 1,
-                'title'          => 'Sosialisasi Bantuan Hukum bagi Masyarakat',
-                'summary'        => 'Edukasi akses bantuan hukum dan layanan konsultasi.',
-                'category'       => 'Sosialisasi',
-                'status'         => 'Dipublikasikan',
-                'author_name'    => 'Admin',
-                'article_image'  => null,
-                'article_body'   => '<p>Kegiatan sosialisasi langsung kepada masyarakat mengenai prosedur pengajuan konsultasi hukum gratis serta syarat pendampingan perkara di kantor hukum.</p>',
-                'published_date' => '08 Nov 2026',
-                'updated_note'   => 'Oleh Admin',
-            ],
-            [
-                'article_id'     => 4,
-                'admin_id'       => 1,
-                'title'          => 'Pelatihan Mediasi dan Penyelesaian Sengketa',
-                'summary'        => 'Teknik negosiasi untuk penyelesaian sengketa.',
-                'category'       => 'Pelatihan',
-                'status'         => 'Draf',
-                'author_name'    => 'Admin',
-                'article_image'  => null,
-                'article_body'   => '<p>Draf materi pelatihan negosiasi dan mediasi non-litigasi untuk mempercepat tercapainya kesepakatan damai yang saling menguntungkan kedua belah pihak.</p>',
-                'published_date' => '10 Nov 2026',
-                'updated_note'   => 'Oleh Admin',
-            ],
-            [
-                'article_id'     => 5,
-                'admin_id'       => 1,
-                'title'          => 'Mengenal Hak Hukum dalam Hubungan Kerja',
-                'summary'        => 'Panduan hak dan kewajiban pekerja serta perusahaan.',
-                'category'       => 'Edukasi',
-                'status'         => 'Terjadwal',
-                'author_name'    => 'Admin',
-                'article_image'  => null,
-                'article_body'   => '<p>Artikel edukasi komprehensif mengenai perjanjian kerja PKWT dan PKWTT, hak cuti, pesangon, serta prosedur penyelesaian perselisihan hubungan industrial.</p>',
-                'published_date' => '10 Nov 2026',
-                'updated_note'   => 'Tayang 12 Nov 2026',
-            ],
-        ];
-    }
+    private const DEFAULT_CATEGORIES = [
+        'Seminar',
+        'Pengabdian',
+        'Kajian Hukum',
+        'Kerja Sama',
+        'Publikasi',
+        'Edukasi Hukum',
+    ];
 
-    private function getArticlesSession(): array
+    /**
+     * Halaman 1: Daftar Artikel Kegiatan (GET /admin/artikel) -> GET /articles/admin/all
+     */
+    public function index(): View
     {
-        if (!session()->has('admin_articles_list')) {
-            session(['admin_articles_list' => $this->getDefaultArticles()]);
+        $admin = $this->resolveAdminProfile();
+        $apiError = null;
+        $articles = [];
+        $summary = ['total' => 0, 'published' => 0, 'draft' => 0, 'scheduled' => 0];
+
+        try {
+            $response = $this->api->get('/articles/admin/all', ['limit' => 50]);
+            $rawArticles = is_array($response['data'] ?? null) ? $response['data'] : [];
+            $metaSummary = $response['meta']['summary'] ?? null;
+
+            if (is_array($metaSummary)) {
+                $summary = [
+                    'total' => (int) ($metaSummary['total'] ?? count($rawArticles)),
+                    'published' => (int) ($metaSummary['published'] ?? 0),
+                    'draft' => (int) ($metaSummary['draft'] ?? 0),
+                    'scheduled' => (int) ($metaSummary['scheduled'] ?? 0),
+                ];
+            }
+
+            foreach ($rawArticles as $item) {
+                $articles[] = $this->normalizeArticle($item);
+            }
+        } catch (LbhApiException $e) {
+            $apiError = $e->friendlyMessage();
         }
-        return session('admin_articles_list');
-    }
 
-    public function index()
-    {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
-
-        $articles   = $this->getArticlesSession();
-        $categories = $this->getCategories();
-
-        // Statistik sesuai kartu atas
         $stats = [
-            'total'     => 32,
-            'published' => 24,
-            'draft'     => 5,
-            'scheduled' => 3,
+            'total' => max($summary['total'], count($articles)),
+            'published' => $summary['published'] > 0
+                ? $summary['published']
+                : count(array_filter($articles, fn ($a) => $a['status'] === 'Dipublikasikan')),
+            'draft' => $summary['draft'] > 0
+                ? $summary['draft']
+                : count(array_filter($articles, fn ($a) => $a['status'] === 'Draf')),
+            'scheduled' => $summary['scheduled'] > 0
+                ? $summary['scheduled']
+                : count(array_filter($articles, fn ($a) => $a['status'] === 'Terjadwal')),
         ];
 
-        return view('admin.artikel.index', compact(
-            'admin',
-            'articles',
-            'categories',
-            'stats'
-        ));
+        $categories = $this->mergeCategories($articles);
+
+        return view('admin.artikel.index', compact('admin', 'articles', 'stats', 'categories', 'apiError'));
     }
 
-    public function create()
+    /**
+     * Halaman 2: Form Tambah Artikel (GET /admin/artikel/create)
+     */
+    public function create(): View
     {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
+        $admin = $this->resolveAdminProfile();
+        $categories = self::DEFAULT_CATEGORIES;
+        $article = null;
 
-        $categories = $this->getCategories();
-
-        return view('admin.artikel.create', compact('admin', 'categories'));
+        return view('admin.artikel.create', compact('admin', 'categories', 'article'));
     }
 
-    public function store(Request $request)
+    /**
+     * Halaman Edit Artikel (GET /admin/artikel/{id}/edit)
+     */
+    public function edit(string $id): View|RedirectResponse
+    {
+        $admin = $this->resolveAdminProfile();
+        $article = null;
+        $allArticles = [];
+
+        try {
+            $response = $this->api->get('/articles/admin/all', ['limit' => 100]);
+            $rawArticles = is_array($response['data'] ?? null) ? $response['data'] : [];
+            foreach ($rawArticles as $item) {
+                $normalized = $this->normalizeArticle($item);
+                $allArticles[] = $normalized;
+                if ($normalized['article_id'] === $id) {
+                    $article = $normalized;
+                }
+            }
+        } catch (LbhApiException $e) {
+            return redirect()->route('admin.artikel.index')->with('error', $e->friendlyMessage());
+        }
+
+        if ($article === null) {
+            return redirect()->route('admin.artikel.index')->with('error', 'Artikel tidak ditemukan.');
+        }
+
+        $categories = $this->mergeCategories($allArticles);
+
+        return view('admin.artikel.create', compact('admin', 'categories', 'article'));
+    }
+
+    /**
+     * Simpan Artikel Baru (POST /admin/artikel) -> POST /articles
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        [$fields, $files, $statusLabel] = $this->validateAndBuildArticlePayload($request);
+
+        try {
+            $this->api->upload('POST', '/articles', $fields, $files);
+
+            $msg = match ($statusLabel) {
+                'Draf' => 'Artikel "' . $fields['title'] . '" berhasil disimpan sebagai Draf.',
+                'Terjadwal' => 'Artikel "' . $fields['title'] . '" berhasil dijadwalkan untuk publikasi.',
+                default => 'Artikel "' . $fields['title'] . '" berhasil dipublikasikan.',
+            };
+
+            return redirect()->route('admin.artikel.index')->with('success', $msg);
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * Perbarui Artikel (PUT /admin/artikel/{id}) -> PUT /articles/:id
+     */
+    public function update(Request $request, string $id): RedirectResponse
+    {
+        [$fields, $files] = $this->validateAndBuildArticlePayload($request);
+
+        try {
+            $this->api->upload('PUT', "/articles/{$id}", $fields, $files);
+
+            return redirect()->route('admin.artikel.index')
+                ->with('success', 'Artikel "' . $fields['title'] . '" berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * Hapus Artikel (DELETE /admin/artikel/{id}) -> DELETE /articles/:id
+     */
+    public function destroy(string $id): RedirectResponse
+    {
+        try {
+            $this->api->delete("/articles/{$id}");
+
+            return redirect()->route('admin.artikel.index')
+                ->with('success', 'Artikel berhasil dihapus.');
+        } catch (LbhApiException $e) {
+            return back()->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * Validasi & susun payload untuk POST /articles atau PUT /articles/:id.
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: string}
+     */
+    private function validateAndBuildArticlePayload(Request $request): array
     {
         $validated = $request->validate([
-            'title'          => ['required', 'string', 'max:255'],
-            'summary'        => ['nullable', 'string', 'max:160'],
-            'article_body'   => ['required', 'string'],
-            'category'       => ['required', 'string', 'max:100'],
-            'author_name'    => ['nullable', 'string', 'max:100'],
-            'publish_mode'   => ['required', 'string', 'in:now,schedule'],
-            'scheduled_date' => ['nullable', 'date'],
-            'action_type'    => ['required', 'string', 'in:draft,publish'],
+            'title' => 'required|string|min:5|max:200',
+            'summary' => 'nullable|string|max:160',
+            'article_body' => 'required|string|min:20',
+            'category' => 'required|string|min:2|max:80',
+            'author_name' => 'nullable|string|max:120',
+            'publish_mode' => 'required|in:now,schedule',
+            'scheduled_date' => 'nullable|date',
+            'action_type' => 'nullable|in:draft,publish',
+            'article_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ], [
+            'title.required' => 'Judul artikel wajib diisi.',
+            'title.min' => 'Judul artikel minimal 5 karakter.',
+            'article_body.required' => 'Isi artikel wajib diisi.',
+            'article_body.min' => 'Isi artikel minimal 20 karakter.',
+            'category.required' => 'Kategori artikel wajib dipilih.',
+            'article_image.max' => 'Ukuran gambar sampul maksimal 5 MB.',
         ]);
 
-        $author = $validated['author_name'] ?: 'Admin';
-        $todayFormatted = Carbon::now('Asia/Jakarta')->translatedFormat('d M Y');
+        $actionType = $validated['action_type'] ?? 'publish';
+        $publishMode = $validated['publish_mode'] ?? 'now';
 
-        if ($validated['action_type'] === 'draft') {
-            $status = 'Draf';
-            $note   = "Oleh {$author}";
-        } elseif ($validated['publish_mode'] === 'schedule' && !empty($validated['scheduled_date'])) {
-            $status = 'Terjadwal';
-            $schedFormatted = Carbon::parse($validated['scheduled_date'])->translatedFormat('d M Y');
-            $note   = "Tayang {$schedFormatted}";
-        } else {
-            $status = 'Dipublikasikan';
-            $note   = "Oleh {$author}";
+        $apiStatus = 'PUBLISHED';
+        $statusLabel = 'Dipublikasikan';
+        $scheduledAt = null;
+
+        if ($actionType === 'draft') {
+            $apiStatus = 'DRAFT';
+            $statusLabel = 'Draf';
+        } elseif ($publishMode === 'schedule') {
+            $apiStatus = 'SCHEDULED';
+            $statusLabel = 'Terjadwal';
+            $dateStr = !empty($validated['scheduled_date'])
+                ? $validated['scheduled_date']
+                : Carbon::now('Asia/Jakarta')->addDay()->format('Y-m-d');
+            $scheduledAt = Carbon::parse($dateStr . ' 09:00:00', 'Asia/Jakarta')
+                ->utc()
+                ->format('Y-m-d\TH:i:s.000\Z');
         }
 
-        $articles = $this->getArticlesSession();
+        $body = trim($validated['article_body']);
+        $summary = trim((string) ($validated['summary'] ?? ''));
+        if (mb_strlen($summary) < 10) {
+            $plain = trim(preg_replace('/\s+/', ' ', strip_tags($body)) ?? '');
+            $summary = Str::limit($plain !== '' ? $plain : $validated['title'] . ' — artikel kegiatan KSP.', 155, '');
+        }
+        $summary = mb_substr($summary, 0, 160);
 
-        array_unshift($articles, [
-            'article_id'     => rand(100, 999),
-            'admin_id'       => 1,
-            'title'          => $validated['title'],
-            'summary'        => $validated['summary'] ?: strip_tags(substr($validated['article_body'], 0, 120)),
-            'category'       => $validated['category'],
-            'status'         => $status,
-            'author_name'    => $author,
-            'article_image'  => null,
-            'article_body'   => $validated['article_body'],
-            'published_date' => $todayFormatted,
-            'updated_note'   => $note,
-        ]);
+        $fields = [
+            'title' => trim($validated['title']),
+            'summary' => $summary,
+            'article_body' => $body,
+            'category' => trim($validated['category']),
+            'author_name' => trim((string) ($validated['author_name'] ?? 'Admin')) ?: 'Admin',
+            'status' => $apiStatus,
+        ];
 
-        session(['admin_articles_list' => $articles]);
+        if ($scheduledAt !== null) {
+            $fields['scheduled_at'] = $scheduledAt;
+        }
 
-        $msg = $status === 'Draf'
-            ? "Artikel \"{$validated['title']}\" berhasil disimpan sebagai draf."
-            : "Artikel \"{$validated['title']}\" berhasil disimpan ({$status}).";
+        $files = [];
+        if ($request->hasFile('article_image') && $request->file('article_image')->isValid()) {
+            $files['article_image'] = $request->file('article_image');
+        }
 
-        return redirect()
-            ->route('admin.artikel.index')
-            ->with('success', $msg);
+        return [$fields, $files, $statusLabel];
     }
 
-    public function destroy(int $id)
+    private function normalizeArticle(array $item): array
     {
-        $articles = $this->getArticlesSession();
-        $articles = array_values(array_filter($articles, fn($a) => $a['article_id'] !== $id));
-        session(['admin_articles_list' => $articles]);
+        $rawStatus = strtoupper((string) ($item['status'] ?? 'DRAFT'));
+        $statusLabel = match ($rawStatus) {
+            'PUBLISHED' => 'Dipublikasikan',
+            'SCHEDULED' => 'Terjadwal',
+            default => 'Draf',
+        };
 
-        return redirect()
-            ->route('admin.artikel.index')
-            ->with('success', 'Artikel kegiatan berhasil dihapus.');
+        $dateRef = $item['published_at'] ?? ($item['scheduled_at'] ?? ($item['created_at'] ?? null));
+        $publishedDate = '-';
+        if (!empty($dateRef)) {
+            try {
+                $publishedDate = Carbon::parse($dateRef)
+                    ->timezone('Asia/Jakarta')
+                    ->locale('id')
+                    ->translatedFormat('d M Y');
+            } catch (\Throwable) {
+                $publishedDate = (string) $dateRef;
+            }
+        }
+
+        $updatedNote = 'Baru diperbarui';
+        if (!empty($item['updated_at'])) {
+            try {
+                $updatedNote = Carbon::parse($item['updated_at'])
+                    ->timezone('Asia/Jakarta')
+                    ->locale('id')
+                    ->diffForHumans();
+            } catch (\Throwable) {
+                $updatedNote = 'Diperbarui';
+            }
+        }
+
+        $scheduledDate = '';
+        if (!empty($item['scheduled_at'])) {
+            try {
+                $scheduledDate = Carbon::parse($item['scheduled_at'])->timezone('Asia/Jakarta')->format('Y-m-d');
+            } catch (\Throwable) {
+                $scheduledDate = '';
+            }
+        }
+
+        return [
+            'article_id' => (string) ($item['id'] ?? ''),
+            'title' => (string) ($item['title'] ?? 'Tanpa Judul'),
+            'slug' => (string) ($item['slug'] ?? ''),
+            'summary' => (string) ($item['excerpt'] ?? $item['summary'] ?? ''),
+            'article_body' => (string) ($item['content'] ?? ''),
+            'category' => (string) ($item['category'] ?? 'Publikasi'),
+            'author_name' => (string) ($item['author_name'] ?? ($item['admin']['full_name'] ?? 'Admin')),
+            'status' => $statusLabel,
+            'raw_status' => $rawStatus,
+            'published_date' => $publishedDate,
+            'updated_note' => $updatedNote,
+            'scheduled_date' => $scheduledDate,
+            'cover_image_url' => $this->api->assetUrl($item['cover_image_url'] ?? null),
+        ];
+    }
+
+    private function mergeCategories(array $articles): array
+    {
+        $categories = self::DEFAULT_CATEGORIES;
+        foreach ($articles as $art) {
+            $cat = trim((string) ($art['category'] ?? ''));
+            if ($cat !== '' && !in_array($cat, $categories, true)) {
+                $categories[] = $cat;
+            }
+        }
+
+        return $categories;
+    }
+
+    private function resolveAdminProfile(): array
+    {
+        $sessionUser = Session::get('admin_user') ?? Session::get('user') ?? [];
+        $fullName = (string) ($sessionUser['full_name'] ?? 'Admin Utama');
+
+        return [
+            'full_name' => $fullName,
+            'initial' => strtoupper(substr(trim($fullName), 0, 1)) ?: 'A',
+        ];
     }
 }

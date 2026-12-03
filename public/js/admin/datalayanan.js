@@ -53,6 +53,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const deleteForm = document.getElementById('deleteServiceItemForm');
 
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     // 3. HELPER RENDER TABEL + SEARCH + FILTER + PAGINATION
     function setupServiceTable(config) {
         const tbody = document.getElementById(config.tbodyId);
@@ -135,10 +144,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td class="col-order">${orderFormatted}</td>
-                        <td class="col-name">${nameVal}</td>
+                        <td class="col-order">${escapeHtml(orderFormatted)}</td>
+                        <td class="col-name">${escapeHtml(nameVal)}</td>
                         <td class="col-status">
-                            <span class="status-pill ${statusClass}">${item.status}</span>
+                            <span class="status-pill ${statusClass}">${escapeHtml(item.status)}</span>
                         </td>
                         <td class="col-action text-right">
                             <div class="row-action-group">

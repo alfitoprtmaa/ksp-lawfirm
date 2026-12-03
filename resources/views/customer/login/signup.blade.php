@@ -36,38 +36,50 @@
                         <p>Join us to discover your next journey.</p>
                     </div>
 
+                    @if (session('error'))
+                        <div class="error-banner" role="alert" style="color:#b91c1c;background:#fee2e2;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:13px;">
+                            {{ session('error') }}
+                        </div>
+                    @endif
+                    @if ($errors->any())
+                        <div class="error-banner" role="alert" style="color:#b91c1c;background:#fee2e2;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:13px;">
+                            {{ $errors->first() }}
+                        </div>
+                    @endif
+
                     <!-- Form Input -->
-                    <form action="#" method="POST">
-                        
+                    <form action="{{ route('customer.register.submit') }}" method="POST">
+                        @csrf
+
                         <!-- Nama Lengkap -->
                         <div class="input-group">
                             <label for="nama_lengkap">Nama Lengkap</label>
-                            <input type="text" id="nama_lengkap" name="nama_lengkap" placeholder="Masukkan nama lengkap Anda">
+                            <input type="text" id="nama_lengkap" name="nama_lengkap" value="{{ old('nama_lengkap', old('full_name')) }}" placeholder="Masukkan nama lengkap Anda" required>
                         </div>
 
                         <!-- Email -->
                         <div class="input-group">
                             <label for="email">Email address</label>
-                            <input type="email" id="email" name="email" placeholder="Example@gmail.com">
+                            <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="Example@gmail.com" required>
                         </div>
 
                         <!-- Nomor Handphone -->
                         <div class="input-group">
                             <label for="no_hp">Nomor Handphone</label>
-                            <input type="tel" id="no_hp" name="no_hp" placeholder="08xxxxxxxxxx">
+                            <input type="tel" id="no_hp" name="no_hp" value="{{ old('no_hp', old('phone_number')) }}" placeholder="08xxxxxxxxxx">
                         </div>
 
                         <!-- Alamat -->
                         <div class="input-group">
                             <label for="alamat">Alamat</label>
-                            <textarea id="alamat" name="alamat" rows="2" placeholder="Masukkan alamat lengkap Anda"></textarea>
+                            <textarea id="alamat" name="alamat" rows="2" placeholder="Masukkan alamat lengkap Anda">{{ old('alamat', old('address')) }}</textarea>
                         </div>
 
                         <!-- Password -->
                         <div class="input-group">
                             <label for="password">Password</label>
                             <div class="input-wrapper">
-                                <input type="password" id="password" name="password" placeholder="Buat password">
+                                <input type="password" id="password" name="password" placeholder="Min. 8 karakter (huruf kapital & angka)" required>
                                 <button type="button" class="eye-icon">
                                     <i class="fa-regular fa-eye-slash"></i>
                                 </button>

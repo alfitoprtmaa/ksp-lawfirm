@@ -2,341 +2,331 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\LbhApiException;
+use App\Http\Controllers\Concerns\FetchesPublicApiData;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class KonsultasiPerkaraController extends Controller
 {
-    private function getDefaultCases(): array
+    use FetchesPublicApiData;
+
+    public function __construct(protected LbhApiService $api)
     {
+    }
+
+    protected function getAdminInfo(): array
+    {
+        $sessionAdmin = session('admin_user', session('user', []));
+        $fullName = (string) ($sessionAdmin['full_name'] ?? 'Admin');
+
         return [
-            [
-                'booking_id'         => 10,
-                'case_code'          => 'CASE-010',
-                'consultation_title' => 'Sengketa Lahan',
-                'applicant_name'     => 'Agus Salim',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Perdata',
-                'legal_field_name'   => 'Perdata',
-                'created_at'         => '12 Mei 2025',
-                'submitted_datetime' => '20 Oktober 2026, 20:27',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Pengajuan Dokumen Awal',
-                'case_summary'       => "Pada tahap ini, kami telah meninjau seluruh dokumen awal yang diberikan oleh klien, termasuk sertifikat tanah, surat keterangan, dan dokumen pendukung lainnya. Dari hasil peninjauan awal, ditemukan beberapa hal yang perlu diklarifikasi lebih lanjut untuk memperkuat posisi hukum klien.\n\nKami akan segera menghubungi pihak terkait untuk memperoleh informasi tambahan.",
-                'documents'          => [
-                    ['document_id' => 1, 'document_name' => 'putusan-pengadilan.pdf', 'file_size' => '248.2 KB', 'document_type' => 'PDF'],
-                    ['document_id' => 2, 'document_name' => 'sertifikat-tanah-shm.pdf', 'file_size' => '248.2 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 9,
-                'case_code'          => 'CASE-009',
-                'consultation_title' => 'Pelanggaran Hak Cipta',
-                'applicant_name'     => 'CV Kreatif Indo',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Bisnis',
-                'legal_field_name'   => 'Bisnis',
-                'created_at'         => '2 Mei 2025',
-                'submitted_datetime' => '19 Oktober 2026, 14:15',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Pengajuan Bukti Hak Kekayaan Intelektual',
-                'case_summary'       => "Klien melaporkan penggunaan aset desain komersial tanpa izin oleh pihak ketiga pada platform distribusi digital. Berkas sertifikat pencatatan ciptaan dan tangkapan layar pelanggaran telah dilampirkan untuk verifikasi.",
-                'documents'          => [
-                    ['document_id' => 3, 'document_name' => 'sertifikat-hki-kreatif.pdf', 'file_size' => '312.0 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 6,
-                'case_code'          => 'CASE-006',
-                'consultation_title' => 'Perizinan Usaha',
-                'applicant_name'     => 'PT Maju Jaya',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Bisnis',
-                'legal_field_name'   => 'Bisnis',
-                'created_at'         => '22 Apr 2025',
-                'submitted_datetime' => '18 Oktober 2026, 11:05',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Permohonan Pendampingan Legalitas OSS & NIB',
-                'case_summary'       => "Pemeriksaan kelengkapan akta pendirian perseroan, SK Kemenkumham, serta kendala sinkronisasi KBLI pada sistem perizinan berusaha.",
-                'documents'          => [
-                    ['document_id' => 4, 'document_name' => 'akta-pendirian-pt.pdf', 'file_size' => '520.4 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 8,
-                'case_code'          => 'CASE-008',
-                'consultation_title' => 'Kasus KDRT',
-                'applicant_name'     => 'Dewi Lestari',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Keluarga',
-                'legal_field_name'   => 'Keluarga',
-                'created_at'         => '18 Apr 2025',
-                'submitted_datetime' => '17 Oktober 2026, 09:40',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Permohonan Perlindungan Hukum & Pendampingan',
-                'case_summary'       => "Klien mengajukan permohonan pendampingan hukum terkait tindak kekerasan dalam rumah tangga beserta bukti hasil visum dan kronologi kejadian.",
-                'documents'          => [
-                    ['document_id' => 5, 'document_name' => 'laporan-kronologi.pdf', 'file_size' => '195.8 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 7,
-                'case_code'          => 'CASE-007',
-                'consultation_title' => 'Sengketa Utang',
-                'applicant_name'     => 'Rina Wati',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Perdata',
-                'legal_field_name'   => 'Perdata',
-                'created_at'         => '5 Apr 2025',
-                'submitted_datetime' => '16 Oktober 2026, 16:20',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Pengajuan Somasi Wanprestasi Piutang',
-                'case_summary'       => "Peninjauan perjanjian pinjam-meminjam bermaterai dan bukti transfer sebagai dasar penyusunan surat somasi pertama.",
-                'documents'          => [
-                    ['document_id' => 6, 'document_name' => 'perjanjian-pinjaman.pdf', 'file_size' => '210.5 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 5,
-                'case_code'          => 'CASE-005',
-                'consultation_title' => 'Tindak Pidana Ringan',
-                'applicant_name'     => 'Dimas Adi',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Pidana',
-                'legal_field_name'   => 'Pidana',
-                'created_at'         => '18 Mar 2025',
-                'submitted_datetime' => '15 Oktober 2026, 13:10',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Pendampingan Pemeriksaan Kepolisian',
-                'case_summary'       => "Permohonan pendampingan advokat untuk klarifikasi berita acara pemeriksaan tingkat penyidikan.",
-                'documents'          => [
-                    ['document_id' => 7, 'document_name' => 'surat-panggilan.pdf', 'file_size' => '180.2 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 3,
-                'case_code'          => 'CASE-003',
-                'consultation_title' => 'Perceraian',
-                'applicant_name'     => 'Siti Rahayu',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Keluarga',
-                'legal_field_name'   => 'Keluarga',
-                'created_at'         => '10 Mar 2025',
-                'submitted_datetime' => '14 Oktober 2026, 10:00',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Pengajuan Gugatan Cerai & Hak Asuh',
-                'case_summary'       => "Verifikasi buku nikah, kartu keluarga, dan akta kelahiran anak untuk pendaftaran gugatan di Pengadilan Agama.",
-                'documents'          => [
-                    ['document_id' => 8, 'document_name' => 'dokumen-nikah.pdf', 'file_size' => '275.0 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 4,
-                'case_code'          => 'CASE-004',
-                'consultation_title' => 'Sengketa Waris',
-                'applicant_name'     => 'Ahmad Fauzi',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Keluarga',
-                'legal_field_name'   => 'Keluarga',
-                'created_at'         => '2 Mar 2025',
-                'submitted_datetime' => '13 Oktober 2026, 15:45',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Penetapan Ahli Waris & Pembagian Harta',
-                'case_summary'       => "Pemeriksaan surat keterangan kematian, silsilah keluarga, dan daftar aset peninggalan pewaris.",
-                'documents'          => [
-                    ['document_id' => 9, 'document_name' => 'silsilah-ahli-waris.pdf', 'file_size' => '230.1 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 2,
-                'case_code'          => 'CASE-002',
-                'consultation_title' => 'Perselisihan Kontrak',
-                'applicant_name'     => 'Budi Santoso',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Bisnis',
-                'legal_field_name'   => 'Bisnis',
-                'created_at'         => '5 Feb 2025',
-                'submitted_datetime' => '12 Oktober 2026, 11:30',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Analisis Sengketa Kontrak Pengadaan',
-                'case_summary'       => "Peninjauan klausul penyelesaian sengketa dan perhitungan kerugian keterlambatan proyek.",
-                'documents'          => [
-                    ['document_id' => 10, 'document_name' => 'kontrak-kerjasama.pdf', 'file_size' => '412.6 KB', 'document_type' => 'PDF'],
-                ],
-            ],
-            [
-                'booking_id'         => 1,
-                'case_code'          => 'CASE-001',
-                'consultation_title' => 'Sengketa Tanah',
-                'applicant_name'     => 'Andi Pratama',
-                'lawyer_id'          => null,
-                'lawyer_name'        => 'Belum dipilih',
-                'category_name'      => 'Perdata',
-                'legal_field_name'   => 'Perdata',
-                'created_at'         => '12 Jan 2025',
-                'submitted_datetime' => '10 Oktober 2026, 08:50',
-                'booking_status'     => 'Dalam Proses',
-                'stage'              => 1,
-                'doc_title'          => 'Pengajuan Dokumen Awal Sengketa Tanah',
-                'case_summary'       => "Pemeriksaan riwayat kepemilikan tanah girik dan batas wilayah sengketa dengan pihak tetangga.",
-                'documents'          => [
-                    ['document_id' => 11, 'document_name' => 'riwayat-tanah.pdf', 'file_size' => '298.4 KB', 'document_type' => 'PDF'],
-                ],
-            ],
+            'admin_id'  => $sessionAdmin['admin_id'] ?? ($sessionAdmin['id'] ?? null),
+            'full_name' => $fullName,
+            'initial'   => strtoupper(substr(trim($fullName) ?: 'A', 0, 1)),
         ];
     }
 
-    private function getAvailableLawyers(): array
+    protected function mapBooking(array $b): array
     {
-        return [
-            [
-                'lawyer_id'      => 1,
-                'full_name'      => 'Andi Pratama, S.H., M.H.',
-                'specialization' => 'Perdata',
-                'active_cases'   => 2,
-                'match_score'    => '96% Cocok',
-                'experience'     => '8 tahun pengalaman',
-                'availability'   => 'Tersedia',
-            ],
-            [
-                'lawyer_id'      => 2,
-                'full_name'      => 'Siti Rahma, S.H.',
-                'specialization' => 'Pidana',
-                'active_cases'   => 3,
-                'match_score'    => '92% Cocok',
-                'experience'     => '6 tahun pengalaman',
-                'availability'   => 'Tersedia',
-            ],
-            [
-                'lawyer_id'      => 3,
-                'full_name'      => 'Budi Santoso, S.H., M.Kn.',
-                'specialization' => 'Bisnis',
-                'active_cases'   => 1,
-                'match_score'    => '95% Cocok',
-                'experience'     => '9 tahun pengalaman',
-                'availability'   => 'Tersedia',
-            ],
-            [
-                'lawyer_id'      => 4,
-                'full_name'      => 'Dewi Anggraini, S.H.',
-                'specialization' => 'Keluarga',
-                'active_cases'   => 2,
-                'match_score'    => '94% Cocok',
-                'experience'     => '7 tahun pengalaman',
-                'availability'   => 'Tersedia',
-            ],
+        $id = (string) ($b['id'] ?? '');
+        $statusUpper = strtoupper((string) ($b['status'] ?? 'PENDING'));
+        $statusLabels = [
+            'DRAFT'          => 'Draft',
+            'PENDING'        => 'Menunggu Verifikasi',
+            'NEEDS_REVISION' => 'Perlu Perbaikan',
+            'APPROVED'       => 'Dalam Proses',
+            'REJECTED'       => 'Ditolak',
+            'CANCELLED'      => 'Dibatalkan',
+            'COMPLETED'      => 'Selesai',
         ];
-    }
 
-    private function getCasesMergedWithSession(): array
-    {
-        $cases = $this->getDefaultCases();
-        $overrides = session('admin_case_overrides', []);
+        $linkedCase = is_array($b['legal_case'] ?? null) ? $b['legal_case'] : null;
+        $caseStatusUpper = $linkedCase ? strtoupper((string) ($linkedCase['status'] ?? '')) : '';
+        if (in_array($caseStatusUpper, ['CLOSED', 'ARCHIVED'], true)) {
+            $displayStatus = 'Selesai';
+        } else {
+            $displayStatus = $statusLabels[$statusUpper] ?? $statusUpper;
+        }
 
-        return array_map(function ($item) use ($overrides) {
-            $code = $item['case_code'];
-            if (isset($overrides[$code])) {
-                return array_merge($item, $overrides[$code]);
+        $createdCarbon = !empty($b['created_at'])
+            ? Carbon::parse((string) $b['created_at'])->timezone('Asia/Jakarta')
+            : Carbon::now('Asia/Jakarta');
+
+        $lawyerObj = $linkedCase['lawyer'] ?? ($b['schedule']['lawyer'] ?? null);
+        $lawyerName = is_array($lawyerObj) && !empty($lawyerObj['full_name'])
+            ? (string) $lawyerObj['full_name']
+            : 'Belum dipilih';
+
+        $catLabel = $this->formatSpecializationLabel((string) ($b['case_classification'] ?? 'PERDATA'));
+        $legalFieldName = (string) ($b['legal_field']['name'] ?? $b['service']['name'] ?? $catLabel);
+
+        $docs = [];
+        foreach (($b['booking_documents'] ?? []) as $doc) {
+            if (!is_array($doc)) {
+                continue;
             }
-            return $item;
-        }, $cases);
+            $docId = (string) ($doc['id'] ?? '');
+            $docs[] = [
+                'document_id'   => $docId,
+                'document_name' => (string) ($doc['document_name'] ?? 'Dokumen'),
+                'file_size'     => $this->formatBytes((int) ($doc['file_size'] ?? 0)),
+                'document_type' => strtoupper((string) ($doc['document_type'] ?? 'PDF')),
+                'download_url'  => ($id !== '' && $docId !== '')
+                    ? route('admin.perkara.document.download', ['bookingId' => $id, 'docId' => $docId])
+                    : '#',
+            ];
+        }
+
+        return [
+            'booking_id'          => $id,
+            'case_code'           => (string) ($b['registration_number'] ?? $b['booking_number'] ?? $id),
+            'case_classification' => (string) ($b['case_classification'] ?? 'PERDATA'),
+            'service_id'          => $b['service_id'] ?? null,
+            'legal_field_id'      => $b['legal_field_id'] ?? null,
+            'consultation_title'  => (string) ($b['consultation_title'] ?? $b['topic'] ?? '-'),
+            'applicant_name'      => (string) ($b['customer_name'] ?? ($b['customer']['full_name'] ?? '-')),
+            'lawyer_id'           => is_array($lawyerObj) ? ($lawyerObj['id'] ?? null) : null,
+            'lawyer_name'         => $lawyerName,
+            'category_name'       => $catLabel,
+            'legal_field_name'    => $legalFieldName,
+            'created_at'          => $createdCarbon->locale('id')->translatedFormat('j M Y'),
+            'submitted_datetime'  => $createdCarbon->locale('id')->translatedFormat('j F Y, H:i') . ' WIB',
+            'booking_status'      => $displayStatus,
+            'raw_status'          => $statusUpper,
+            'stage'               => (int) ($b['stage'] ?? 1),
+            'doc_title'           => (string) ($b['doc_title'] ?: ($b['consultation_title'] ?? $b['topic'] ?? 'Pengajuan Dokumen Awal')),
+            'case_summary'        => (string) ($b['case_summary'] ?: ($b['customer_note'] ?: ($b['topic'] ?? '-'))),
+            'revision_note'       => (string) ($b['revision_note'] ?? ''),
+            'documents'           => $docs,
+        ];
     }
 
-    public function index()
+    protected function resolveBookingByIdentifier(string $identifier): ?array
     {
-        $admin = ['admin_id' => 1, 'full_name' => 'Admin', 'initial' => 'A'];
-        $cases = $this->getCasesMergedWithSession();
+        // Direct UUID lookup via GET /bookings/:id
+        if (preg_match('/^[0-9a-fA-F-]{36}$/', $identifier)) {
+            try {
+                $res = $this->api->get("/bookings/{$identifier}");
+                if (is_array($res['data'] ?? null)) {
+                    return $res['data'];
+                }
+            } catch (LbhApiException) {
+            }
+        }
+
+        // Fallback: lookup by registration_number or booking_number
+        $list = $this->api->getData('/bookings', ['limit' => 100], true, []);
+        if (is_array($list)) {
+            foreach ($list as $b) {
+                if (!is_array($b)) {
+                    continue;
+                }
+                if (
+                    ($b['id'] ?? null) === $identifier
+                    || ($b['registration_number'] ?? null) === $identifier
+                    || ($b['booking_number'] ?? null) === $identifier
+                ) {
+                    return $b;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function index(): View
+    {
+        $admin = $this->getAdminInfo();
+        $rawBookings = $this->api->getData('/bookings', ['limit' => 100], true, []);
+        $cases = [];
+
+        if (is_array($rawBookings)) {
+            foreach ($rawBookings as $b) {
+                if (is_array($b)) {
+                    $cases[] = $this->mapBooking($b);
+                }
+            }
+        }
 
         $stats = [
             'total'      => count($cases),
-            'in_process' => count(array_filter($cases, fn($c) => $c['booking_status'] === 'Dalam Proses')),
+            'in_process' => count(array_filter($cases, fn ($c) => in_array($c['booking_status'], ['Dalam Proses', 'Menunggu Verifikasi', 'Perlu Perbaikan'], true))),
             'categories' => count(array_unique(array_column($cases, 'category_name'))),
-            'completed'  => count(array_filter($cases, fn($c) => $c['booking_status'] === 'Selesai')),
+            'completed'  => count(array_filter($cases, fn ($c) => $c['booking_status'] === 'Selesai')),
         ];
 
         return view('admin.perkara.index', compact('admin', 'cases', 'stats'));
     }
 
-    public function show(string $caseCode)
+    public function show(string $caseCode): View|RedirectResponse
     {
-        $admin = ['admin_id' => 1, 'full_name' => 'Admin', 'initial' => 'A'];
-        $cases = $this->getCasesMergedWithSession();
-        $case = collect($cases)->firstWhere('case_code', $caseCode) ?? $cases[0];
+        $admin = $this->getAdminInfo();
+        $raw = $this->resolveBookingByIdentifier($caseCode);
+
+        if (!$raw) {
+            return redirect()
+                ->route('admin.perkara.index')
+                ->with('error', 'Data permohonan perkara tidak ditemukan.');
+        }
+
+        $case = $this->mapBooking($raw);
 
         return view('admin.perkara.show', compact('admin', 'case'));
     }
 
-    public function requestRevision(Request $request, string $caseCode)
+    public function requestRevision(Request $request, string $caseCode): RedirectResponse
     {
-        $request->validate([
-            'revision_note' => ['required', 'string', 'max:500'],
+        $validated = $request->validate([
+            'revision_note' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'revision_note.required' => 'Catatan perbaikan wajib diisi.',
+            'revision_note.min'      => 'Catatan perbaikan minimal 5 karakter.',
         ]);
 
-        $overrides = session('admin_case_overrides', []);
-        $overrides[$caseCode] = [
-            'booking_status' => 'Perlu Perbaikan',
-            'revision_note'  => $request->input('revision_note'),
-        ];
-        session(['admin_case_overrides' => $overrides]);
+        $raw = $this->resolveBookingByIdentifier($caseCode);
+        if (!$raw || empty($raw['id'])) {
+            return redirect()->route('admin.perkara.index')->with('error', 'Booking tidak ditemukan.');
+        }
 
-        return redirect()
-            ->route('admin.perkara.index')
-            ->with('success', "Permintaan perbaikan untuk perkara {$caseCode} telah dikirim kepada klien.");
+        try {
+            $response = $this->api->patch("/bookings/{$raw['id']}/request-revision", [
+                'revision_note' => $validated['revision_note'],
+            ]);
+
+            return redirect()
+                ->route('admin.perkara.index')
+                ->with('success', $response['message'] ?? 'Permintaan perbaikan telah dikirim kepada klien.');
+        } catch (LbhApiException $e) {
+            return back()
+                ->withErrors($e->toValidationErrors())
+                ->with('error', $e->friendlyMessage());
+        }
     }
 
-    public function seleksi(string $caseCode)
+    public function seleksi(string $caseCode): View|RedirectResponse
     {
-        $admin = ['admin_id' => 1, 'full_name' => 'Admin', 'initial' => 'A'];
-        $cases = $this->getCasesMergedWithSession();
-        $case = collect($cases)->firstWhere('case_code', $caseCode) ?? $cases[0];
-        $lawyers = $this->getAvailableLawyers();
+        $admin = $this->getAdminInfo();
+        $raw = $this->resolveBookingByIdentifier($caseCode);
 
-        // Cari advokat rekomendasi utama berdasarkan bidang hukum perkara
-        $recommendedLawyer = collect($lawyers)->firstWhere('specialization', $case['legal_field_name']) ?? $lawyers[0];
+        if (!$raw) {
+            return redirect()
+                ->route('admin.perkara.index')
+                ->with('error', 'Data permohonan perkara tidak ditemukan.');
+        }
+
+        $case = $this->mapBooking($raw);
+
+        // Fetch lawyer candidates with workload via GET /lawyers/selection
+        $rawSelection = $this->api->getData('/lawyers/selection', [], true, []);
+        $lawyers = [];
+
+        if (is_array($rawSelection)) {
+            foreach ($rawSelection as $l) {
+                if (!is_array($l)) {
+                    continue;
+                }
+                $specs = is_array($l['specializations'] ?? null) ? $l['specializations'] : [];
+                $specLabels = array_map(fn ($s) => $this->formatSpecializationLabel((string) $s), $specs);
+                $matchesSpec = in_array($case['case_classification'], $specs, true);
+                $activeCases = (int) ($l['active_cases_count'] ?? 0);
+                $completedCases = (int) ($l['completed_cases_count'] ?? 0);
+
+                $score = ($matchesSpec ? 95 : 82) - min(15, $activeCases * 2);
+
+                $lawyers[] = [
+                    'lawyer_id'      => (string) ($l['id'] ?? ''),
+                    'full_name'      => (string) ($l['full_name'] ?? 'Advokat'),
+                    'specialization' => !empty($specLabels) ? implode(', ', $specLabels) : 'Umum',
+                    'active_cases'   => $activeCases,
+                    'completed_cases'=> $completedCases,
+                    'matches_spec'   => $matchesSpec,
+                    'match_score'    => "{$score}% Cocok",
+                    'experience'     => "{$completedCases} perkara selesai",
+                    'availability'   => $activeCases < 5 ? 'Tersedia' : 'Sibuk',
+                ];
+            }
+        }
+
+        // Sort so matching specialization + lowest workload comes first
+        usort($lawyers, static function (array $a, array $b): int {
+            if ($a['matches_spec'] !== $b['matches_spec']) {
+                return $b['matches_spec'] <=> $a['matches_spec'];
+            }
+            return $a['active_cases'] <=> $b['active_cases'];
+        });
+
+        $recommendedLawyer = $lawyers[0] ?? [
+            'lawyer_id'      => '',
+            'full_name'      => 'Belum ada advokat aktif',
+            'specialization' => '-',
+            'active_cases'   => 0,
+            'match_score'    => '0% Cocok',
+            'experience'     => '-',
+            'availability'   => 'Tidak tersedia',
+        ];
 
         return view('admin.perkara.seleksi', compact('admin', 'case', 'lawyers', 'recommendedLawyer'));
     }
 
-    public function assignLawyer(Request $request, string $caseCode)
+    public function assignLawyer(Request $request, string $caseCode): RedirectResponse
     {
         $validated = $request->validate([
-            'selected_lawyer_id' => ['required', 'integer'],
+            'selected_lawyer_id' => ['required', 'uuid'],
+            'decision_note'      => ['nullable', 'string', 'max:1000'],
+            'case_type'          => ['nullable', 'in:PRO_BONO,PAID'],
         ], [
             'selected_lawyer_id.required' => 'Silakan jalankan seleksi atau pilih advokat pengganti terlebih dahulu.',
+            'selected_lawyer_id.uuid'     => 'ID advokat terpilih tidak valid.',
         ]);
 
-        $lawyer = collect($this->getAvailableLawyers())->firstWhere('lawyer_id', (int) $validated['selected_lawyer_id']);
-        $lawyerName = $lawyer['full_name'] ?? 'Advokat Terpilih';
+        $raw = $this->resolveBookingByIdentifier($caseCode);
+        if (!$raw || empty($raw['id'])) {
+            return redirect()->route('admin.perkara.index')->with('error', 'Booking tidak ditemukan.');
+        }
 
-        $overrides = session('admin_case_overrides', []);
-        $overrides[$caseCode] = [
-            'lawyer_id'      => (int) $validated['selected_lawyer_id'],
-            'lawyer_name'    => $lawyerName,
-            'booking_status' => 'Dalam Proses',
-            'stage'          => 3,
-        ];
-        session(['admin_case_overrides' => $overrides]);
+        $payload = array_filter([
+            'lawyer_id'      => $validated['selected_lawyer_id'],
+            'case_category'  => $raw['case_classification'] ?? null,
+            'case_type'      => $validated['case_type'] ?? 'PAID',
+            'service_id'     => $raw['service_id'] ?? null,
+            'legal_field_id' => $raw['legal_field_id'] ?? null,
+            'decision_note'  => $validated['decision_note'] ?? 'Penugasan advokat disetujui oleh Admin.',
+        ], static fn ($v) => $v !== null && $v !== '');
 
-        return redirect()
-            ->route('admin.perkara.index')
-            ->with('success', "Penugasan {$lawyerName} untuk perkara {$caseCode} berhasil disetujui.");
+        try {
+            $response = $this->api->post("/bookings/{$raw['id']}/assign-lawyer", $payload);
+            return redirect()
+                ->route('admin.perkara.index')
+                ->with('success', $response['message'] ?? 'Penugasan advokat berhasil disetujui dan perkara telah aktif.');
+        } catch (LbhApiException $e) {
+            return back()
+                ->withErrors($e->toValidationErrors())
+                ->with('error', $e->friendlyMessage());
+        }
+    }
+
+    public function downloadDocument(string $bookingId, string $docId): SymfonyResponse|RedirectResponse
+    {
+        try {
+            return $this->api->proxyDownload("/bookings/{$bookingId}/documents/{$docId}/download");
+        } catch (LbhApiException $e) {
+            return back()->with('error', $e->friendlyMessage());
+        }
+    }
+
+    protected function formatBytes(int $bytes): string
+    {
+        if ($bytes <= 0) {
+            return '-';
+        }
+        $units = ['B', 'KB', 'MB', 'GB'];
+        $pow = min((int) floor(log($bytes, 1024)), count($units) - 1);
+        return round($bytes / (1024 ** $pow), 1) . ' ' . $units[$pow];
     }
 }

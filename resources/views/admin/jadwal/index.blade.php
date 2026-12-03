@@ -143,6 +143,12 @@
                     <span>{{ session('success') }}</span>
                 </div>
             @endif
+            @if(session('error'))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
 
             <!-- 3 SUMMARY CARDS -->
             <section class="summary-grid">
@@ -200,10 +206,9 @@
 
                 <div class="filter-select-wrapper filter-month-box">
                     <select id="filterMonthSelect">
-                        <option value="2026-10" selected>Bulan</option>
-                        <option value="2026-09">September 2026</option>
-                        <option value="2026-10">Oktober 2026</option>
-                        <option value="2026-11">November 2026</option>
+                        @foreach(($monthOptions ?? []) as $mKey => $mLabel)
+                            <option value="{{ $mKey }}" {{ ($currentMonth ?? '') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                        @endforeach
                     </select>
                     <i class='bx bx-chevron-down'></i>
                 </div>

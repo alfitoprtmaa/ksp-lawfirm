@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Ketut Surya Putra &amp; Partners – Law Firm</title>
     <meta name="description" content="Ketut Surya Putra & Partners adalah firma hukum yang menyediakan layanan hukum komprehensif bagi individu, perusahaan, dan institusi.">
     <link rel="icon" href="{{ asset('images/logo.png') }}">
@@ -15,7 +16,7 @@
     
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
 </head>
-<body data-whatsapp="{{ $whatsapp }}">
+<body data-whatsapp="{{ $whatsapp }}" data-consultation-url="{{ route('consultations.store') }}">
 
 {{-- ================= NAVBAR ================= --}}
 <header class="nav" id="nav">
@@ -169,18 +170,18 @@
             <!-- Render pertama -->
             @foreach ($team as $m)
                 <article class="card">
-                    <img src="{{ asset('images/lawyers/'.$m['photo']) }}" alt="{{ $m['name'] }}" draggable="false">
+                    <img src="{{ $m['photo_url'] ?? asset('images/lawyers/'.$m['photo']) }}" alt="{{ $m['name'] }}" draggable="false">
                     <h3>{{ $m['name'] }}</h3>
-                    <a class="card__btn" href="{{ $m['url'] }}">Lihat Profil <span aria-hidden="true">↗</span></a>
+                    <a class="card__btn" href="{{ $m['url'] }}" @if(str_starts_with($m['url'], 'http')) target="_blank" rel="noopener" @endif>Lihat Profil <span aria-hidden="true">↗</span></a>
                 </article>
             @endforeach
 
             <!-- Render kedua (Duplikat untuk efek infinite scroll) -->
             @foreach ($team as $m)
                 <article class="card" aria-hidden="true">
-                    <img src="{{ asset('images/lawyers/'.$m['photo']) }}" alt="{{ $m['name'] }}" draggable="false">
+                    <img src="{{ $m['photo_url'] ?? asset('images/lawyers/'.$m['photo']) }}" alt="{{ $m['name'] }}" draggable="false">
                     <h3>{{ $m['name'] }}</h3>
-                    <a class="card__btn" href="{{ $m['url'] }}" tabindex="-1">Lihat Profil <span aria-hidden="true">↗</span></a>
+                    <a class="card__btn" href="{{ $m['url'] }}" tabindex="-1" @if(str_starts_with($m['url'], 'http')) target="_blank" rel="noopener" @endif>Lihat Profil <span aria-hidden="true">↗</span></a>
                 </article>
             @endforeach
 
@@ -282,7 +283,7 @@
                 </p>
 
                 <a class="hc__btn"
-                   href="mailto:ketutsuryaputraandpartners@gmail.com">
+                   href="mailto:{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}">
                     <span>SELENGKAPNYA</span>
                     <span class="hc__arrow">↗</span>
                 </a>
@@ -324,7 +325,7 @@
         <div class="news__grid">
             @foreach ($news as $n)
                 <article class="ncard">
-                    <img src="{{ asset('images/'.$n['image']) }}" alt="">
+                    <img src="{{ $n['image_url'] ?? asset('images/'.$n['image']) }}" alt="{{ $n['title'] }}">
                     <div class="ncard__body">
                         <span class="tag">{{ $n['category'] }}</span>
                         <h3>{{ $n['title'] }}</h3>
@@ -334,7 +335,7 @@
                 </article>
             @endforeach
         </div>
-        <div class="center"><a class="btn btn--ghost" href="#">Lihat Berita Lainnya ↗</a></div>
+        <div class="center"><a class="btn btn--ghost" href="{{ route('articles') }}">Lihat Berita Lainnya ↗</a></div>
     </div>
 </section>
 
@@ -370,8 +371,8 @@
             </a>
         </div>
         <div class="contact__links">
-            <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>0819-1904-4044</strong><span>↗</span></a>
-            <a href="mailto:ketutsuryaputraandpartners@gmail.com"><small>Email</small><strong>ketutsuryaputraandpartners@gmail.com</strong><span>↗</span></a>
+            <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>{{ $companyPhone ?? '0819-1904-4044' }}</strong><span>↗</span></a>
+            <a href="mailto:{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}"><small>Email</small><strong>{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}</strong><span>↗</span></a>
         </div>
     </div>
 </section>
@@ -388,6 +389,7 @@
         <h3 id="bookingTitle">Booking Konsultasi</h3>
         <p class="muted small">Isi data berikut, pesan akan dikirim ke WhatsApp tim kami.</p>
         <div class="field"><label for="bkName">Nama</label><input id="bkName" type="text" placeholder="Nama lengkap"></div>
+        <div class="field"><label for="bkContact">Email / No. WhatsApp</label><input id="bkContact" type="text" placeholder="08xxxxxxxxxx atau email@contoh.com"></div>
         <div class="field">
             <label for="bkTopic">Bidang hukum</label>
             <select id="bkTopic">
@@ -798,5 +800,6 @@
     }
 })();
 </script>
+<script src="{{ asset('js/landing.js') }}"></script>
 </body>
 </html>

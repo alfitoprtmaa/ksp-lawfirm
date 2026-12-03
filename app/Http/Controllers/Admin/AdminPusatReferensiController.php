@@ -2,273 +2,389 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\LbhApiException;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AdminPusatReferensiController extends Controller
 {
-    private function getCaseMap(): array
+    public function __construct(protected LbhApiService $api)
     {
-        return [
-            'PK-2023-001' => ['booking_id' => 1, 'category' => 'Pidana', 'default_lawyer' => 'Dewi Lestari'],
-            'PK-2022-007' => ['booking_id' => 2, 'category' => 'Perdata', 'default_lawyer' => 'Raka Pratama'],
-            'PK-2021-024' => ['booking_id' => 3, 'category' => 'Perdata', 'default_lawyer' => 'Andi Saputra'],
-            'PK-2024-012' => ['booking_id' => 4, 'category' => 'Perdata', 'default_lawyer' => 'Nadia Putri'],
-            'PK-2025-003' => ['booking_id' => 5, 'category' => 'Bisnis', 'default_lawyer' => 'Raka Pratama'],
-            'PK-2025-008' => ['booking_id' => 6, 'category' => 'Keluarga', 'default_lawyer' => 'Dewi Lestari'],
-        ];
     }
 
-    private function getLawyers(): array
-    {
-        return [
-            'Dewi Lestari',
-            'Raka Pratama',
-            'Andi Saputra',
-            'Nadia Putri',
-        ];
-    }
+    private const REFERENCE_TYPES = [
+        'Peraturan Perundang-undangan',
+        'Putusan Pengadilan',
+        'Jurnal & Artikel',
+        'Dokumen Sidang',
+        'Template Perjanjian',
+    ];
 
-    private function getReferenceTypes(): array
+    /**
+     * Halaman Kelola Pusat Referensi (GET /admin/pusat-referensi)
+     */
+    public function index(): View
     {
-        return [
-            'Peraturan Perundang-undangan',
-            'Putusan Pengadilan',
-            'Jurnal & Artikel',
-            'Pedoman & Dokumen Hukum',
-        ];
-    }
+        $admin = $this->resolveAdminProfile();
+        $apiError = null;
+        $references = [];
+        $caseMap = [];
+        $casesById = [];
+        $lawyers = [];
 
-    private function getDefaultReferences(): array
-    {
-        return [
-            [
-                'reference_id'   => 1,
-                'booking_id'     => 1,
-                'case_code'      => 'PK-2023-001',
-                'title'          => 'Undang-Undang Nomor 1 Tahun 2023',
-                'subtitle'       => 'Kitab Undang-Undang Hukum Pidana (KUHP)',
-                'reference_type' => 'Peraturan Perundang-undangan',
-                'category'       => 'Pidana',
-                'file_type'      => 'pdf',
-                'pdf_document'   => 'UU_NO_1_TAHUN_2023_KUHP.pdf',
-                'published_at'   => '02 Jan 2023',
-                'raw_date'       => '2023-01-02',
-                'lawyer_name'    => 'Dewi Lestari',
-                'status'         => 'Publik',
-            ],
-            [
-                'reference_id'   => 2,
-                'booking_id'     => 2,
-                'case_code'      => 'PK-2022-007',
-                'title'          => 'Peraturan Mahkamah Agung Nomor 7 Tahun 2022',
-                'subtitle'       => 'Tentang Administrasi Perkara di Pengadilan',
-                'reference_type' => 'Peraturan Perundang-undangan',
-                'category'       => 'Perdata',
-                'file_type'      => 'pdf',
-                'pdf_document'   => 'PERMA_NO_7_TAHUN_2022.pdf',
-                'published_at'   => '18 Okt 2022',
-                'raw_date'       => '2022-10-18',
-                'lawyer_name'    => 'Raka Pratama',
-                'status'         => 'Publik',
-            ],
-            [
-                'reference_id'   => 3,
-                'booking_id'     => 3,
-                'case_code'      => 'PK-2021-024',
-                'title'          => 'Putusan Mahkamah Agung No. 1234 K/Pdt/2021',
-                'subtitle'       => 'Perkara Wanprestasi',
-                'reference_type' => 'Putusan Pengadilan',
-                'category'       => 'Perdata',
-                'file_type'      => 'doc',
-                'pdf_document'   => 'PUTUSAN_MA_1234_K_PDT_2021.docx',
-                'published_at'   => '15 Jul 2021',
-                'raw_date'       => '2021-07-15',
-                'lawyer_name'    => 'Andi Saputra',
-                'status'         => 'Publik',
-            ],
-            [
-                'reference_id'   => 4,
-                'booking_id'     => 4,
-                'case_code'      => 'PK-2024-012',
-                'title'          => 'Analisis Yuridis Perlindungan Data Pribadi',
-                'subtitle'       => 'Jurnal Hukum dan Teknologi, Vol. 5 No. 2',
-                'reference_type' => 'Jurnal & Artikel',
-                'category'       => 'Perdata',
-                'file_type'      => 'pdf',
-                'pdf_document'   => 'ANALISIS_YURIDIS_PDP_VOL5.pdf',
-                'published_at'   => '12 Jun 2024',
-                'raw_date'       => '2024-06-12',
-                'lawyer_name'    => 'Nadia Putri',
-                'status'         => 'Publik',
-            ],
-            [
-                'reference_id'   => 5,
-                'booking_id'     => 1,
-                'case_code'      => 'PK-2023-001',
-                'title'          => 'Pedoman Bantuan Hukum',
-                'subtitle'       => 'Kemenkumham RI',
-                'reference_type' => 'Pedoman & Dokumen Hukum',
-                'category'       => 'Pidana',
-                'file_type'      => 'link',
-                'pdf_document'   => 'https://bphn.go.id/pedoman-bantuan-hukum',
-                'published_at'   => '10 Mar 2023',
-                'raw_date'       => '2023-03-10',
-                'lawyer_name'    => 'Dewi Lestari',
-                'status'         => 'Draf',
-            ],
-        ];
-    }
+        // 1. Ambil daftar perkara dari Backend untuk relasi Case ID <-> Kategori & Advokat
+        try {
+            $casesResp = $this->api->get('/cases', ['limit' => 100]);
+            foreach (($casesResp['data'] ?? []) as $caseItem) {
+                $caseId = (string) ($caseItem['id'] ?? '');
+                $caseCode = (string) ($caseItem['office_case_number'] ?? $caseItem['case_number'] ?? '');
+                if ($caseId === '' || $caseCode === '') {
+                    continue;
+                }
+                $category = $this->formatCategoryLabel((string) ($caseItem['case_category'] ?? 'Umum'));
+                $lawyerName = (string) ($caseItem['lawyer']['full_name'] ?? '');
 
-    private function getReferencesSession(): array
-    {
-        if (!session()->has('admin_references_list')) {
-            session(['admin_references_list' => $this->getDefaultReferences()]);
+                $entry = [
+                    'case_id' => $caseId,
+                    'case_code' => $caseCode,
+                    'category' => $category,
+                    'default_lawyer' => $lawyerName,
+                ];
+                $caseMap[$caseCode] = $entry;
+                $casesById[$caseId] = $entry;
+            }
+        } catch (LbhApiException) {
+            // Non-blocking
         }
-        return session('admin_references_list');
-    }
 
-    public function index()
-    {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
+        // 2. Ambil daftar advokat untuk dropdown Lawyer Penanggung Jawab
+        try {
+            $lawyersResp = $this->api->get('/lawyers');
+            foreach (($lawyersResp['data'] ?? []) as $lawyerItem) {
+                $name = trim((string) ($lawyerItem['full_name'] ?? ''));
+                if ($name !== '' && !in_array($name, $lawyers, true)) {
+                    $lawyers[] = $name;
+                }
+            }
+        } catch (LbhApiException) {
+            // Non-blocking
+        }
 
-        $references     = $this->getReferencesSession();
-        $caseMap        = $this->getCaseMap();
-        $lawyers        = $this->getLawyers();
-        $referenceTypes = $this->getReferenceTypes();
+        // 3. Ambil daftar dokumen Pusat Referensi dari GET /legal-references
+        try {
+            $refResp = $this->api->get('/legal-references', ['limit' => 100]);
+            $rawRefs = is_array($refResp['data'] ?? null) ? $refResp['data'] : [];
 
-        $categories = ['Pidana', 'Perdata', 'Bisnis', 'Keluarga'];
+            foreach ($rawRefs as $item) {
+                $refId = (string) ($item['id'] ?? '');
+                $linkedCaseId = (string) ($item['case_id'] ?? '');
+                $linkedCase = $linkedCaseId !== '' ? ($casesById[$linkedCaseId] ?? null) : null;
 
-        // Statistik sesuai kartu atas
+                $statusRaw = strtoupper((string) ($item['status'] ?? 'PUBLISHED'));
+                $isPublic = in_array($statusRaw, ['PUBLISHED', 'PUBLIK'], true) && ($item['is_active'] ?? true);
+
+                $dateSrc = $item['published_at'] ?? ($item['created_at'] ?? null);
+                $publishedLabel = '-';
+                $rawDate = Carbon::now('Asia/Jakarta')->format('Y-m-d');
+                if (!empty($dateSrc)) {
+                    try {
+                        $parsed = Carbon::parse($dateSrc)->timezone('Asia/Jakarta');
+                        $publishedLabel = $parsed->locale('id')->translatedFormat('d M Y');
+                        $rawDate = $parsed->format('Y-m-d');
+                    } catch (\Throwable) {
+                        $publishedLabel = (string) $dateSrc;
+                    }
+                }
+
+                $fileUrl = (string) ($item['file_url'] ?? '');
+                $externalUrl = (string) ($item['external_url'] ?? '');
+                $fileName = $fileUrl !== ''
+                    ? basename($fileUrl)
+                    : ($externalUrl !== '' ? $externalUrl : '-');
+
+                $references[] = [
+                    'reference_id' => $refId,
+                    'case_id' => $linkedCaseId,
+                    'case_code' => $linkedCase['case_code'] ?? '-',
+                    'title' => (string) ($item['title'] ?? 'Dokumen Referensi'),
+                    'subtitle' => (string) ($item['subtitle'] ?? $item['description'] ?? '-'),
+                    'description' => (string) ($item['description'] ?? ''),
+                    'category' => $this->formatCategoryLabel((string) ($item['category'] ?? ($linkedCase['category'] ?? 'Umum'))),
+                    'reference_type' => (string) ($item['reference_type'] ?? 'Peraturan Perundang-undangan'),
+                    'file_type' => strtolower((string) ($item['file_type'] ?? 'pdf')),
+                    'published_at' => $publishedLabel,
+                    'raw_date' => $rawDate,
+                    'lawyer_name' => (string) ($item['lawyer_name'] ?? ($linkedCase['default_lawyer'] ?? 'Admin')),
+                    'status' => $isPublic ? 'Publik' : 'Draf',
+                    'access_level' => (string) ($item['access_level'] ?? 'PUBLIC'),
+                    'pdf_document' => $fileName,
+                    'external_url' => $externalUrl,
+                    'download_url' => route('admin.referensi.download', $refId),
+                ];
+            }
+        } catch (LbhApiException $e) {
+            $apiError = $e->friendlyMessage();
+        }
+
+        // Hitung statistik real
+        $regulationsCount = count(array_filter($references, fn ($r) => str_contains(strtolower($r['reference_type']), 'peraturan')));
+        $verdictsCount = count(array_filter($references, fn ($r) => str_contains(strtolower($r['reference_type']), 'putusan')));
+        $journalsCount = count(array_filter($references, fn ($r) => str_contains(strtolower($r['reference_type']), 'jurnal') || str_contains(strtolower($r['reference_type']), 'artikel')));
+
         $stats = [
-            'total'       => 156,
-            'regulations' => 68,
-            'verdicts'    => 24,
-            'journals'    => 64,
+            'total' => count($references),
+            'regulations' => $regulationsCount,
+            'verdicts' => $verdictsCount,
+            'journals' => $journalsCount,
         ];
+
+        $categories = ['Pidana', 'Perdata', 'Korporasi', 'Keluarga', 'Ketenagakerjaan', 'Pertanahan', 'TUN', 'Umum'];
+        foreach ($references as $ref) {
+            if (!empty($ref['category']) && !in_array($ref['category'], $categories, true)) {
+                $categories[] = $ref['category'];
+            }
+        }
+
+        if (empty($lawyers)) {
+            $lawyers = ['Tim Advokat KSP'];
+        }
+
+        $referenceTypes = self::REFERENCE_TYPES;
 
         return view('admin.referensi.index', compact(
             'admin',
             'references',
+            'stats',
             'caseMap',
-            'lawyers',
-            'referenceTypes',
             'categories',
-            'stats'
+            'referenceTypes',
+            'lawyers',
+            'apiError'
         ));
     }
 
-    public function store(Request $request)
+    /**
+     * Unggah / Simpan Dokumen Referensi Baru (POST /admin/pusat-referensi) -> POST /legal-references
+     */
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'document_file'  => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
-            'document_name'  => ['nullable', 'string', 'max:255'],
-            'case_code'      => ['required', 'string'],
-            'reference_type' => ['required', 'string'],
-            'lawyer_name'    => ['required', 'string'],
-            'document_date'  => ['required', 'date'],
-            'status'         => ['required', 'string', 'in:Publik,Draf'],
-            'description'    => ['nullable', 'string', 'max:500'],
+            'document_file' => 'required|file|mimes:pdf,doc,docx|max:10240',
+            'document_name' => 'nullable|string|max:255',
+            'title' => 'nullable|string|min:3|max:255',
+            'case_code' => 'nullable|string|max:100',
+            'category' => 'nullable|string|max:100',
+            'reference_type' => 'required|string|max:100',
+            'lawyer_name' => 'required|string|max:150',
+            'document_date' => 'nullable|date',
+            'status' => 'required|in:Draf,Publik',
+            'description' => 'nullable|string|max:2000',
+        ], [
+            'document_file.required' => 'Berkas dokumen referensi (PDF/DOC/DOCX) wajib diunggah.',
+            'document_file.mimes' => 'Format dokumen harus PDF, DOC, atau DOCX.',
+            'document_file.max' => 'Ukuran dokumen maksimal 10 MB.',
+            'reference_type.required' => 'Jenis referensi wajib dipilih.',
+            'lawyer_name.required' => 'Lawyer penanggung jawab wajib dipilih.',
         ]);
 
-        $caseMap = $this->getCaseMap();
-        $caseInfo = $caseMap[$validated['case_code']] ?? ['booking_id' => 1, 'category' => 'Perdata'];
+        $uploadedFile = $request->file('document_file');
+        $originalName = $uploadedFile->getClientOriginalName();
+        $ext = strtolower($uploadedFile->getClientOriginalExtension());
+        $fileType = $ext === 'pdf' ? 'pdf' : 'doc';
 
-        // Ambil nama dokumen & tipe file dari unggahan (atau fallback nama standar)
-        $fileName = $validated['document_name'] ?: 'DOKUMEN_REFERENSI.pdf';
-        $fileType = 'pdf';
-
-        if ($request->hasFile('document_file')) {
-            $file = $request->file('document_file');
-            $fileName = $file->getClientOriginalName();
-            $ext = strtolower($file->getClientOriginalExtension());
-            $fileType = in_array($ext, ['doc', 'docx']) ? 'doc' : 'pdf';
-        } elseif (str_ends_with(strtolower($fileName), '.doc') || str_ends_with(strtolower($fileName), '.docx')) {
-            $fileType = 'doc';
+        $rawTitle = trim((string) ($validated['title'] ?? ''));
+        if ($rawTitle === '') {
+            $fallbackName = trim((string) ($validated['document_name'] ?? pathinfo($originalName, PATHINFO_FILENAME)));
+            $rawTitle = str_replace(['_', '-'], ' ', pathinfo($fallbackName, PATHINFO_FILENAME));
+            $rawTitle = trim($rawTitle) !== '' ? trim($rawTitle) : 'Dokumen Referensi Hukum';
+        }
+        if (mb_strlen($rawTitle) < 3) {
+            $rawTitle .= ' - Dokumen';
         }
 
-        // Format judul tampil dari nama file tanpa ekstensi
-        $displayTitle = pathinfo($fileName, PATHINFO_FILENAME);
-        $displayTitle = str_replace('_', ' ', $displayTitle);
+        $description = trim((string) ($validated['description'] ?? ''));
+        if (mb_strlen($description) < 5) {
+            $description = 'Dokumen ' . $validated['reference_type'] . ' — ' . $rawTitle;
+        }
 
-        $references = $this->getReferencesSession();
+        // Resolve case_id & category jika case_code dipilih
+        [$caseId, $resolvedCategory] = $this->resolveCaseByCode($validated['case_code'] ?? null);
+        $category = trim((string) ($validated['category'] ?? '')) ?: ($resolvedCategory ?? 'Umum');
 
-        array_unshift($references, [
-            'reference_id'   => rand(100, 999),
-            'booking_id'     => $caseInfo['booking_id'],
-            'case_code'      => $validated['case_code'],
-            'title'          => $displayTitle,
-            'subtitle'       => $validated['description'] ?: $validated['reference_type'],
-            'reference_type' => $validated['reference_type'],
-            'category'       => $caseInfo['category'],
-            'file_type'      => $fileType,
-            'pdf_document'   => $fileName,
-            'published_at'   => Carbon::parse($validated['document_date'])->translatedFormat('d M Y'),
-            'raw_date'       => $validated['document_date'],
-            'lawyer_name'    => $validated['lawyer_name'],
-            'status'         => $validated['status'],
-        ]);
+        $isPublic = $validated['status'] === 'Publik';
 
-        session(['admin_references_list' => $references]);
+        $fields = [
+            'title' => $rawTitle,
+            'subtitle' => $description,
+            'description' => $description,
+            'category' => $category,
+            'reference_type' => trim($validated['reference_type']),
+            'lawyer_name' => trim($validated['lawyer_name']),
+            'file_type' => $fileType,
+            'status' => $isPublic ? 'PUBLISHED' : 'DRAFT',
+            'access_level' => $isPublic ? 'PUBLIC' : 'ADMIN_ONLY',
+        ];
 
-        return redirect()
-            ->route('admin.referensi.index')
-            ->with('success', "Dokumen referensi \"{$displayTitle}\" berhasil ditambahkan.");
+        if ($caseId !== null) {
+            $fields['case_id'] = $caseId;
+        }
+
+        try {
+            $this->api->upload('POST', '/legal-references', $fields, [
+                'file' => $uploadedFile,
+            ]);
+
+            return redirect()->route('admin.referensi.index')
+                ->with('success', 'Dokumen referensi "' . $rawTitle . '" berhasil ditambahkan.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
     }
 
-    public function update(Request $request, int $id)
+    /**
+     * Perbarui Dokumen Referensi (PUT /admin/pusat-referensi/{id}) -> PATCH /legal-references/:id
+     */
+    public function update(Request $request, string $id): RedirectResponse
     {
         $validated = $request->validate([
-            'title'          => ['required', 'string', 'max:255'],
-            'case_code'      => ['required', 'string'],
-            'reference_type' => ['required', 'string'],
-            'lawyer_name'    => ['required', 'string'],
-            'document_date'  => ['required', 'date'],
-            'status'         => ['required', 'string', 'in:Publik,Draf'],
-            'description'    => ['nullable', 'string', 'max:500'],
+            'title' => 'required|string|min:3|max:255',
+            'case_code' => 'nullable|string|max:100',
+            'category' => 'nullable|string|max:100',
+            'reference_type' => 'required|string|max:100',
+            'lawyer_name' => 'required|string|max:150',
+            'document_date' => 'nullable|date',
+            'status' => 'required|in:Draf,Publik',
+            'description' => 'nullable|string|max:2000',
+            'document_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
         ]);
 
-        $caseMap = $this->getCaseMap();
-        $caseInfo = $caseMap[$validated['case_code']] ?? ['booking_id' => 1, 'category' => 'Perdata'];
+        [$caseId, $resolvedCategory] = $this->resolveCaseByCode($validated['case_code'] ?? null);
+        $category = trim((string) ($validated['category'] ?? '')) ?: ($resolvedCategory ?? 'Umum');
 
-        $references = $this->getReferencesSession();
-        foreach ($references as &$item) {
-            if ($item['reference_id'] === $id) {
-                $item['title']          = $validated['title'];
-                $item['case_code']      = $validated['case_code'];
-                $item['booking_id']     = $caseInfo['booking_id'];
-                $item['category']       = $caseInfo['category'];
-                $item['reference_type'] = $validated['reference_type'];
-                $item['lawyer_name']    = $validated['lawyer_name'];
-                $item['raw_date']       = $validated['document_date'];
-                $item['published_at']   = Carbon::parse($validated['document_date'])->translatedFormat('d M Y');
-                $item['status']         = $validated['status'];
-                $item['subtitle']       = $validated['description'] ?: $item['subtitle'];
-                break;
+        $description = trim((string) ($validated['description'] ?? ''));
+        if (mb_strlen($description) < 5) {
+            $description = 'Dokumen ' . $validated['reference_type'] . ' — ' . trim($validated['title']);
+        }
+
+        $isPublic = $validated['status'] === 'Publik';
+
+        $fields = [
+            'title' => trim($validated['title']),
+            'subtitle' => $description,
+            'description' => $description,
+            'category' => $category,
+            'reference_type' => trim($validated['reference_type']),
+            'lawyer_name' => trim($validated['lawyer_name']),
+            'status' => $isPublic ? 'PUBLISHED' : 'DRAFT',
+            'access_level' => $isPublic ? 'PUBLIC' : 'ADMIN_ONLY',
+            'is_active' => $isPublic,
+        ];
+
+        if ($caseId !== null) {
+            $fields['case_id'] = $caseId;
+        }
+
+        $files = [];
+        if ($request->hasFile('document_file') && $request->file('document_file')->isValid()) {
+            $files['file'] = $request->file('document_file');
+            $ext = strtolower($request->file('document_file')->getClientOriginalExtension());
+            $fields['file_type'] = $ext === 'pdf' ? 'pdf' : 'doc';
+        }
+
+        try {
+            $this->api->upload('PATCH', "/legal-references/{$id}", $fields, $files);
+
+            return redirect()->route('admin.referensi.index')
+                ->with('success', 'Dokumen referensi "' . $validated['title'] . '" berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * Hapus Dokumen Referensi (DELETE /admin/pusat-referensi/{id}) -> DELETE /legal-references/:id
+     */
+    public function destroy(string $id): RedirectResponse
+    {
+        try {
+            $this->api->delete("/legal-references/{$id}");
+
+            return redirect()->route('admin.referensi.index')
+                ->with('success', 'Dokumen referensi berhasil dihapus.');
+        } catch (LbhApiException $e) {
+            return back()->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * Unduh Terproteksi Dokumen Referensi (GET /admin/pusat-referensi/{id}/download)
+     */
+    public function download(string $id): SymfonyResponse|RedirectResponse
+    {
+        try {
+            return $this->api->proxyDownload("/legal-references/{$id}/download", 'referensi-hukum.pdf');
+        } catch (LbhApiException $e) {
+            return redirect()->route('admin.referensi.index')->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function resolveCaseByCode(?string $caseCode): array
+    {
+        $code = trim((string) ($caseCode ?? ''));
+        if ($code === '' || $code === '-') {
+            return [null, null];
+        }
+
+        try {
+            $casesResp = $this->api->get('/cases', ['limit' => 100]);
+            foreach (($casesResp['data'] ?? []) as $caseItem) {
+                $itemCode = (string) ($caseItem['office_case_number'] ?? $caseItem['case_number'] ?? '');
+                if ($itemCode === $code && !empty($caseItem['id'])) {
+                    return [
+                        (string) $caseItem['id'],
+                        $this->formatCategoryLabel((string) ($caseItem['case_category'] ?? 'Umum')),
+                    ];
+                }
             }
+        } catch (LbhApiException) {
+            // Abaikan
         }
-        unset($item);
 
-        session(['admin_references_list' => $references]);
-
-        return redirect()
-            ->route('admin.referensi.index')
-            ->with('success', "Dokumen \"{$validated['title']}\" berhasil diperbarui.");
+        return [null, null];
     }
 
-    public function destroy(int $id)
+    private function formatCategoryLabel(string $raw): string
     {
-        $references = $this->getReferencesSession();
-        $references = array_values(array_filter($references, fn($r) => $r['reference_id'] !== $id));
-        session(['admin_references_list' => $references]);
+        return match (strtoupper(trim($raw))) {
+            'PIDANA' => 'Pidana',
+            'PERDATA' => 'Perdata',
+            'KORPORASI' => 'Korporasi',
+            'KELUARGA' => 'Keluarga',
+            'KETENAGAKERJAAN' => 'Ketenagakerjaan',
+            'PERTANAHAN' => 'Pertanahan',
+            'TUN' => 'TUN',
+            'LAINNYA' => 'Umum',
+            default => trim($raw) !== '' ? trim($raw) : 'Umum',
+        };
+    }
 
-        return redirect()
-            ->route('admin.referensi.index')
-            ->with('success', 'Dokumen referensi berhasil dihapus.');
+    private function resolveAdminProfile(): array
+    {
+        $sessionUser = Session::get('admin_user') ?? Session::get('user') ?? [];
+        $fullName = (string) ($sessionUser['full_name'] ?? 'Admin Utama');
+
+        return [
+            'full_name' => $fullName,
+            'initial' => strtoupper(substr(trim($fullName), 0, 1)) ?: 'A',
+        ];
     }
 }

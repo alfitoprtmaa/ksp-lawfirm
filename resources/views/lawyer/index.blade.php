@@ -55,6 +55,13 @@
                     <i class='bx bx-cog'></i>
                     <span>Pengaturan akun</span>
                 </a>
+                <form action="{{ route('lawyer.logout') }}" method="POST" style="margin-top:6px;">
+                    @csrf
+                    <button type="submit" class="nav-item" style="background:none;border:none;cursor:pointer;width:100%;text-align:left;color:#dc2626;">
+                        <i class='bx bx-log-out'></i>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -80,8 +87,7 @@
                     </button>
                     <div class="user-profile">
                         <div class="avatar">
-                            {{-- Tempat asset foto profil lawyer milikmu --}}
-                            <img src="{{ asset($lawyer['photo_path'] ?? 'images/lawyer-default.png') }}" alt="{{ $lawyer['full_name'] }}">
+                            <img src="{{ $lawyer['photo_url'] ?? asset($lawyer['photo_path'] ?? 'images/lawyers/ketut.jpeg') }}" alt="{{ $lawyer['full_name'] }}">
                         </div>
                         <div class="user-info">
                             <span class="user-name">{{ $lawyer['full_name'] }}</span>

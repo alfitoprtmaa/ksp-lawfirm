@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Konsultasi Perkara - Lawyer Admin</title>
+    <title>Konsultasi Online - Lawyer Admin</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -122,12 +122,12 @@
             <div class="breadcrumb">
                 <a href="{{ route('admin.dashboard') }}">Halaman Utama</a>
                 <span>/</span>
-                <span class="current">Konsultasi Perkara</span>
+                <span class="current">Konsultasi Online</span>
             </div>
 
             <div class="page-header">
                 <div>
-                    <h2>Konsultasi Perkara</h2>
+                    <h2>Konsultasi Online</h2>
                     <p>Pantau pemesanan konsultasi online gratis dan jadwal pertemuan.</p>
                 </div>
                 <button type="button" class="btn-maroon" id="btnOpenAvailabilityModal">
@@ -142,10 +142,10 @@
                 </div>
             @endif
 
-            @if($errors->any())
+            @if($errors->any() || session('error'))
                 <div class="alert-error">
                     <i class='bx bx-error-circle'></i>
-                    <span>{{ $errors->first() }}</span>
+                    <span>{{ session('error') ?? $errors->first() }}</span>
                 </div>
             @endif
 
@@ -195,7 +195,7 @@
                         <input type="text" id="searchConsultationInput" placeholder="Cari judul atau email klien...">
                     </div>
                     <div class="period-badge-box">
-                        10–30 November 2026
+                        {{ $periodDisplay ?? '' }}
                     </div>
                 </div>
 
@@ -390,9 +390,38 @@
                 <span>Topik / Keluhan Klien</span>
                 <p id="detailConsultDesc">-</p>
             </div>
+
+            <form id="meetLinkUpdateForm" action="" method="POST" style="margin-top:16px;padding-top:14px;border-top:1px solid #e5e7eb;">
+                @csrf
+                @method('PATCH')
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label for="meetLinkInput">Perbarui Tautan Video Conference (Google Meet)</label>
+                    <input type="text" name="meet_link" id="meetLinkInput" class="form-control" placeholder="https://meet.google.com/xxx-xxxx-xxx (kosongkan untuk auto-generate)">
+                </div>
+                <div class="range-input-row" style="margin-bottom:10px;">
+                    <input type="date" name="scheduled_date" id="meetScheduledDate" class="form-control">
+                    <input type="time" name="scheduled_time" id="meetScheduledTime" class="form-control">
+                </div>
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label for="meetLawyerSelect">Advokat Penanggung Jawab (Opsional)</label>
+                    <select name="lawyer_id" id="meetLawyerSelect" class="form-control">
+                        <option value="">-- Pilih Advokat --</option>
+                        @foreach(($lawyers ?? []) as $lw)
+                            <option value="{{ $lw['id'] }}">{{ $lw['full_name'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:0;cursor:pointer;">
+                        <input type="checkbox" name="auto_generate" value="1"> Auto-generate link jika kosong
+                    </label>
+                    <input type="hidden" name="email_status" value="SENT">
+                    <button type="submit" class="btn-maroon" style="padding:8px 14px;font-size:13px;">Simpan Meet Link</button>
+                </div>
+            </form>
         </div>
         <div class="modal-footer">
-            <button type="button" class="btn-maroon" id="btnOkConsultDetail">Tutup</button>
+            <button type="button" class="btn-cancel" id="btnOkConsultDetail">Tutup</button>
         </div>
     </div>
 </div>

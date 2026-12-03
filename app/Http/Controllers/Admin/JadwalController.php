@@ -2,403 +2,229 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\LbhApiException;
+use App\Http\Controllers\Concerns\FetchesPublicApiData;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class JadwalController extends Controller
 {
-    private function getLawyers(): array
+    use FetchesPublicApiData;
+
+    public function __construct(protected LbhApiService $api)
     {
+    }
+
+    protected function getAdminInfo(): array
+    {
+        $sessionAdmin = session('admin_user', session('user', []));
+        $fullName = (string) ($sessionAdmin['full_name'] ?? 'Admin');
+
         return [
-            [
-                'lawyer_id'      => 1,
-                'full_name'      => 'Andi Pratama, S.H., M.H.',
-                'short_name'     => 'Andi Pratama',
-                'specialization' => 'Hukum Perdata',
-                'photo_path'     => 'images/lawyer-andi.png',
-                'is_conflict'    => false,
-            ],
-            [
-                'lawyer_id'      => 2,
-                'full_name'      => 'Siti Rahma, S.H.',
-                'short_name'     => 'Siti Rahma',
-                'specialization' => 'Hukum Pidana',
-                'photo_path'     => 'images/lawyer-siti.png',
-                'is_conflict'    => false,
-            ],
-            [
-                'lawyer_id'      => 3,
-                'full_name'      => 'Budi Santoso, S.H., M.Kn.',
-                'short_name'     => 'Budi Santoso',
-                'specialization' => 'Hukum Tata Usaha Negara',
-                'photo_path'     => 'images/lawyer-budi.png',
-                'is_conflict'    => true,
-            ],
-            [
-                'lawyer_id'      => 4,
-                'full_name'      => 'Rizky Maulana, S.H.',
-                'short_name'     => 'Rizky Maulana',
-                'specialization' => 'Hukum Bisnis',
-                'photo_path'     => 'images/lawyer-rizky.png',
-                'is_conflict'    => false,
-            ],
+            'admin_id'  => $sessionAdmin['admin_id'] ?? ($sessionAdmin['id'] ?? null),
+            'full_name' => $fullName,
+            'initial'   => strtoupper(substr(trim($fullName) ?: 'A', 0, 1)),
         ];
     }
 
-    private function getBookings(): array
+    protected function fetchLawyers(): array
     {
-        return [
-            ['booking_id' => 1, 'case_code' => 'CASE-001', 'consultation_title' => 'Sengketa Tanah'],
-            ['booking_id' => 2, 'case_code' => 'CASE-002', 'consultation_title' => 'Perselisihan Kontrak'],
-            ['booking_id' => 3, 'case_code' => 'CASE-004', 'consultation_title' => 'Sengketa Waris'],
-            ['booking_id' => 4, 'case_code' => 'CASE-008', 'consultation_title' => 'Kasus KDRT'],
-            ['booking_id' => 5, 'case_code' => 'CASE-009', 'consultation_title' => 'Pelanggaran Hak Cipta'],
-        ];
+        $raw = $this->api->getData('/lawyers', ['limit' => 50], true, []);
+        $lawyers = [];
+        if (is_array($raw)) {
+            foreach ($raw as $l) {
+                if (!is_array($l) || (array_key_exists('is_active', $l) && !$l['is_active'])) {
+                    continue;
+                }
+                $fullName = (string) ($l['full_name'] ?? 'Advokat');
+                $shortName = trim(explode(',', $fullName)[0]);
+                $specs = is_array($l['specializations'] ?? null)
+                    ? array_map(fn ($s) => $this->formatSpecializationLabel((string) $s), $l['specializations'])
+                    : [];
+
+                $lawyers[] = [
+                    'lawyer_id'      => (string) ($l['id'] ?? ''),
+                    'full_name'      => $fullName,
+                    'short_name'     => $shortName ?: $fullName,
+                    'specialization' => !empty($specs) ? implode(', ', $specs) : 'Umum',
+                    'photo_url'      => $this->api->assetUrl($l['photo_url'] ?? null, asset('images/lawyers/ketut.jpeg')),
+                    'photo_path'     => 'images/lawyers/ketut.jpeg',
+                    'is_conflict'    => false,
+                ];
+            }
+        }
+        return $lawyers;
     }
 
-    private function getDefaultSchedules(): array
+    protected function fetchCasesForDropdown(): array
     {
-        return [
-            [
-                'calendar_id'      => 1,
-                'admin_id'         => 1,
-                'lawyer_id'        => 1,
-                'lawyer_name'      => 'Andi Pratama, S.H., M.H.',
-                'lawyer_short'     => 'Andi Pratama',
-                'date'             => '2026-10-01',
-                'event_title'      => 'Sidang gugatan perdata',
-                'event_type'       => 'Sidang',
-                'case_code'        => 'CASE-001',
-                'sub_info'         => 'CASE-001 · PN Denpasar',
-                'start_time_label' => '09:00',
-                'end_time_label'   => '11:00',
-                'location'         => 'PN Denpasar',
-                'description'      => 'Pembacaan gugatan dan verifikasi berkas perkara.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 2,
-                'admin_id'         => 1,
-                'lawyer_id'        => null,
-                'lawyer_name'      => 'Seluruh tim',
-                'lawyer_short'     => 'Seluruh tim',
-                'date'             => '2026-10-05',
-                'event_title'      => 'Rapat koordinasi mingguan',
-                'event_type'       => 'Internal',
-                'case_code'        => '-',
-                'sub_info'         => 'Ruang Rapat Utama',
-                'start_time_label' => '10:00',
-                'end_time_label'   => '11:30',
-                'location'         => 'Ruang Rapat Utama',
-                'description'      => 'Evaluasi progres penanganan perkara bulan berjalan.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 3,
-                'admin_id'         => 1,
-                'lawyer_id'        => 2,
-                'lawyer_name'      => 'Siti Rahma, S.H.',
-                'lawyer_short'     => 'Siti Rahma',
-                'date'             => '2026-10-07',
-                'event_title'      => 'Sidang lanjutan pidana',
-                'event_type'       => 'Sidang',
-                'case_code'        => 'CASE-008',
-                'sub_info'         => 'CASE-008 · PN Denpasar',
-                'start_time_label' => '13:00',
-                'end_time_label'   => '15:00',
-                'location'         => 'PN Denpasar',
-                'description'      => 'Agenda pembacaan eksepsi penasihat hukum.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 4,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'lawyer_name'      => 'Budi Santoso, S.H., M.Kn.',
-                'lawyer_short'     => 'Budi Santoso',
-                'date'             => '2026-10-10',
-                'event_title'      => 'Konsultasi sengketa waris',
-                'event_type'       => 'Konsultasi',
-                'case_code'        => 'CASE-004',
-                'sub_info'         => 'CASE-004 · Kantor',
-                'start_time_label' => '11:00',
-                'end_time_label'   => '12:00',
-                'location'         => 'Kantor',
-                'description'      => 'Pemeriksaan akta hibah dan silsilah ahli waris.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 5,
-                'admin_id'         => 1,
-                'lawyer_id'        => 1,
-                'lawyer_name'      => 'Andi Pratama, S.H., M.H.',
-                'lawyer_short'     => 'Andi Pratama',
-                'date'             => '2026-10-12',
-                'event_title'      => 'Sidang pembuktian surat',
-                'event_type'       => 'Sidang',
-                'case_code'        => 'CASE-001',
-                'sub_info'         => 'CASE-001 · PN Denpasar',
-                'start_time_label' => '09:00',
-                'end_time_label'   => '11:00',
-                'location'         => 'PN Denpasar',
-                'description'      => 'Penyerahan bukti tertulis P-1 sampai P-12.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 6,
-                'admin_id'         => 1,
-                'lawyer_id'        => 4,
-                'lawyer_name'      => 'Rizky Maulana, S.H.',
-                'lawyer_short'     => 'Rizky Maulana',
-                'date'             => '2026-10-14',
-                'event_title'      => 'Konsultasi kontrak bisnis',
-                'event_type'       => 'Konsultasi',
-                'case_code'        => 'CASE-002',
-                'sub_info'         => 'CASE-002 · Online',
-                'start_time_label' => '15:00',
-                'end_time_label'   => '16:00',
-                'location'         => 'Online (Zoom)',
-                'description'      => 'Review klausul wanprestasi perjanjian vendor.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 7,
-                'admin_id'         => 1,
-                'lawyer_id'        => 2,
-                'lawyer_name'      => 'Siti Rahma, S.H.',
-                'lawyer_short'     => 'Siti Rahma',
-                'date'             => '2026-10-17',
-                'event_title'      => 'Mediasi sengketa konsumen',
-                'event_type'       => 'Mediasi',
-                'case_code'        => 'CASE-009',
-                'sub_info'         => 'CASE-009 · Kantor',
-                'start_time_label' => '10:00',
-                'end_time_label'   => '12:00',
-                'location'         => 'Kantor',
-                'description'      => 'Pertemuan mediasi tahap kedua antara para pihak.',
-                'calendar_status'  => 'scheduled',
-            ],
-            // 3 Agenda pada Selasa, 20 Oktober 2026 sesuai tampilan mockup
-            [
-                'calendar_id'      => 8,
-                'admin_id'         => 1,
-                'lawyer_id'        => 1,
-                'lawyer_name'      => 'Andi Pratama, S.H., M.H.',
-                'lawyer_short'     => 'Andi Pratama',
-                'date'             => '2026-10-20',
-                'event_title'      => 'Sidang pemeriksaan saksi',
-                'event_type'       => 'Sidang',
-                'case_code'        => 'CASE-001',
-                'sub_info'         => 'CASE-001 · PN Denpasar',
-                'start_time_label' => '09:00',
-                'end_time_label'   => '11:00',
-                'location'         => 'PN Denpasar',
-                'description'      => 'Pemeriksaan 2 saksi fakta dari pihak penggugat.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 9,
-                'admin_id'         => 1,
-                'lawyer_id'        => 2,
-                'lawyer_name'      => 'Siti Rahma, S.H.',
-                'lawyer_short'     => 'Siti Rahma',
-                'date'             => '2026-10-20',
-                'event_title'      => 'Konsultasi dengan klien',
-                'event_type'       => 'Konsultasi',
-                'case_code'        => 'CASE-008',
-                'sub_info'         => 'CV Maju Mandiri · Kantor',
-                'start_time_label' => '13:00',
-                'end_time_label'   => '14:00',
-                'location'         => 'Kantor',
-                'description'      => 'Pembahasan draf kesepakatan damai dengan perwakilan CV Maju Mandiri.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 10,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'lawyer_name'      => 'Budi Santoso, S.H., M.Kn.',
-                'lawyer_short'     => 'Budi Santoso',
-                'date'             => '2026-10-20',
-                'event_title'      => 'Pembahasan berkas perkara',
-                'event_type'       => 'Internal',
-                'case_code'        => 'CASE-009',
-                'sub_info'         => 'CASE-009 · Ruang rapat',
-                'start_time_label' => '15:00',
-                'end_time_label'   => '16:00',
-                'location'         => 'Ruang rapat',
-                'description'      => 'Finalisasi bundel berkas perkara hak cipta sebelum pendaftaran.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 11,
-                'admin_id'         => 1,
-                'lawyer_id'        => null,
-                'lawyer_name'      => 'Seluruh tim',
-                'lawyer_short'     => 'Seluruh tim',
-                'date'             => '2026-10-22',
-                'event_title'      => 'Rapat tim advokat',
-                'event_type'       => 'Internal',
-                'case_code'        => '-',
-                'sub_info'         => 'Ruang Rapat',
-                'start_time_label' => '10:00',
-                'end_time_label'   => '11:30',
-                'location'         => 'Ruang Rapat',
-                'description'      => 'Pembagian jadwal piket konsultasi hukum bulan November.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 12,
-                'admin_id'         => 1,
-                'lawyer_id'        => 3,
-                'lawyer_name'      => 'Budi Santoso, S.H., M.Kn.',
-                'lawyer_short'     => 'Budi Santoso',
-                'date'             => '2026-10-24',
-                'event_title'      => 'Sidang putusan sela',
-                'event_type'       => 'Sidang',
-                'case_code'        => 'CASE-004',
-                'sub_info'         => 'CASE-004 · PTUN',
-                'start_time_label' => '14:00',
-                'end_time_label'   => '15:30',
-                'location'         => 'PTUN Denpasar',
-                'description'      => 'Sidang pembacaan putusan sela sengketa tata usaha negara.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 13,
-                'admin_id'         => 1,
-                'lawyer_id'        => 2,
-                'lawyer_name'      => 'Siti Rahma, S.H.',
-                'lawyer_short'     => 'Siti Rahma',
-                'date'             => '2026-10-28',
-                'event_title'      => 'Konsultasi hukum keluarga',
-                'event_type'       => 'Konsultasi',
-                'case_code'        => 'CASE-008',
-                'sub_info'         => 'CASE-008 · Kantor',
-                'start_time_label' => '09:00',
-                'end_time_label'   => '10:30',
-                'location'         => 'Kantor',
-                'description'      => 'Pendampingan psikologis dan hukum klien.',
-                'calendar_status'  => 'scheduled',
-            ],
-            [
-                'calendar_id'      => 14,
-                'admin_id'         => 1,
-                'lawyer_id'        => 4,
-                'lawyer_name'      => 'Rizky Maulana, S.H.',
-                'lawyer_short'     => 'Rizky Maulana',
-                'date'             => '2026-10-30',
-                'event_title'      => 'Sidang mediasi pengadilan',
-                'event_type'       => 'Sidang',
-                'case_code'        => 'CASE-002',
-                'sub_info'         => 'CASE-002 · PN Denpasar',
-                'start_time_label' => '11:00',
-                'end_time_label'   => '12:30',
-                'location'         => 'PN Denpasar',
-                'description'      => 'Penandatanganan akta perdamaian di hadapan hakim mediator.',
-                'calendar_status'  => 'scheduled',
-            ],
-        ];
+        $raw = $this->api->getData('/cases', ['limit' => 50], true, []);
+        $cases = [];
+        if (is_array($raw)) {
+            foreach ($raw as $c) {
+                if (!is_array($c)) {
+                    continue;
+                }
+                $cases[] = [
+                    'booking_id'         => (string) ($c['id'] ?? ''),
+                    'case_code'          => (string) ($c['case_number'] ?? '-'),
+                    'consultation_title' => (string) ($c['title'] ?? '-'),
+                ];
+            }
+        }
+        return $cases;
     }
 
-    public function index()
+    public function index(): View
     {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
+        $admin = $this->getAdminInfo();
+        $lawyers = $this->fetchLawyers();
 
-        $lawyers          = $this->getLawyers();
-        $sessionSchedules = session('admin_custom_schedules', []);
-        $schedules        = array_merge($this->getDefaultSchedules(), $sessionSchedules);
+        $rawSchedules = $this->api->getData('/schedules', ['limit' => 100], true, []);
+        $schedules = [];
 
-        // Default tanggal hari ini
-        $now          = Carbon::now('Asia/Jakarta')->locale('id');
-        $todayDate    = $now->format('Y-m-d');
+        if (is_array($rawSchedules)) {
+            foreach ($rawSchedules as $sch) {
+                if (!is_array($sch)) {
+                    continue;
+                }
+                $start = !empty($sch['start_time'])
+                    ? Carbon::parse((string) $sch['start_time'])->timezone('Asia/Jakarta')
+                    : Carbon::now('Asia/Jakarta');
+                $end = !empty($sch['end_time'])
+                    ? Carbon::parse((string) $sch['end_time'])->timezone('Asia/Jakarta')
+                    : $start->copy()->addHour();
+
+                $lawyerFull = (string) ($sch['lawyer']['full_name'] ?? 'Seluruh tim');
+                $lawyerShort = trim(explode(',', $lawyerFull)[0]) ?: $lawyerFull;
+                $eventType = $this->normalizeEventType((string) ($sch['event_type'] ?? 'Konsultasi'));
+                $caseCode = (string) ($sch['case_code'] ?: '-');
+                $location = (string) ($sch['location'] ?: 'Kantor KSP & Partners');
+
+                $schedules[] = [
+                    'calendar_id'      => (string) ($sch['id'] ?? ''),
+                    'lawyer_id'        => $sch['lawyer_id'] ? (string) $sch['lawyer_id'] : null,
+                    'lawyer_name'      => $lawyerFull,
+                    'lawyer_short'     => $lawyerShort,
+                    'date'             => $start->format('Y-m-d'),
+                    'event_title'      => (string) ($sch['event_title'] ?: ($eventType . ' — ' . $lawyerShort)),
+                    'event_type'       => $eventType,
+                    'case_code'        => $caseCode,
+                    'sub_info'         => ($caseCode !== '-' ? "{$caseCode} · " : '') . $location,
+                    'start_time_label' => $start->format('H:i'),
+                    'end_time_label'   => $end->format('H:i'),
+                    'location'         => $location,
+                    'description'      => (string) ($sch['description'] ?: ($sch['notes'] ?: 'Tidak ada catatan tambahan.')),
+                    'calendar_status'  => strtolower((string) ($sch['status'] ?? 'scheduled')),
+                ];
+            }
+        }
+
+        $now = Carbon::now('Asia/Jakarta')->locale('id');
+        $todayDate = $now->format('Y-m-d');
         $currentMonth = $now->format('Y-m');
 
+        $scheduledLawyerIds = array_unique(array_filter(array_column($schedules, 'lawyer_id')));
+
         $stats = [
-            'monthly_count'     => count(array_filter($schedules, fn($s) => str_starts_with($s['date'], $currentMonth))),
-            'today_count'       => count(array_filter($schedules, fn($s) => $s['date'] === $todayDate)),
+            'monthly_count'     => count(array_filter($schedules, fn ($s) => str_starts_with($s['date'], $currentMonth))),
+            'today_count'       => count(array_filter($schedules, fn ($s) => $s['date'] === $todayDate)),
             'today_label'       => $now->translatedFormat('l, j F Y'),
-            'scheduled_lawyers' => count($lawyers),
+            'scheduled_lawyers' => count($scheduledLawyerIds) > 0 ? count($scheduledLawyerIds) : count($lawyers),
         ];
+
+        $monthOptions = [];
+        for ($i = -2; $i <= 3; $i++) {
+            $m = $now->copy()->startOfMonth()->addMonths($i);
+            $monthOptions[$m->format('Y-m')] = $m->locale('id')->translatedFormat('F Y');
+        }
 
         return view('admin.jadwal.index', compact(
             'admin',
             'lawyers',
             'schedules',
             'todayDate',
+            'currentMonth',
+            'monthOptions',
             'stats'
         ));
     }
 
-    public function create()
+    public function create(): View
     {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
+        $admin = $this->getAdminInfo();
+        $lawyers = $this->fetchLawyers();
+        $bookings = $this->fetchCasesForDropdown();
+        $todayDate = Carbon::now('Asia/Jakarta')->format('Y-m-d');
 
-        $lawyers  = $this->getLawyers();
-        $bookings = $this->getBookings();
-
-        return view('admin.jadwal.create', compact('admin', 'lawyers', 'bookings'));
+        return view('admin.jadwal.create', compact('admin', 'lawyers', 'bookings', 'todayDate'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'event_title'   => ['required', 'string', 'max:255'],
             'event_type'    => ['required', 'string', 'max:100'],
-            'case_code'     => ['nullable', 'string', 'max:50'],
+            'case_code'     => ['nullable', 'string', 'max:100'],
             'schedule_date' => ['required', 'date'],
             'start_time'    => ['required', 'string'],
             'end_time'      => ['required', 'string'],
             'location'      => ['required', 'string', 'max:255'],
-            'description'   => ['nullable', 'string'],
+            'description'   => ['nullable', 'string', 'max:2000'],
             'lawyer_ids'    => ['required', 'array', 'min:1'],
-            'lawyer_ids.*'  => ['integer'],
+            'lawyer_ids.*'  => ['uuid'],
         ], [
             'lawyer_ids.required' => 'Pilih minimal satu lawyer yang bertugas.',
+            'lawyer_ids.*.uuid'   => 'ID advokat tidak valid.',
         ]);
 
-        $lawyersMap = collect($this->getLawyers())->keyBy('lawyer_id');
-        $existing   = session('admin_custom_schedules', []);
-        $caseCode   = $validated['case_code'] ?: '-';
+        $startTimeUtc = Carbon::parse($validated['schedule_date'] . ' ' . $validated['start_time'] . ':00', 'Asia/Jakarta')
+            ->utc()
+            ->format('Y-m-d\TH:i:s.000\Z');
+        $endTimeUtc = Carbon::parse($validated['schedule_date'] . ' ' . $validated['end_time'] . ':00', 'Asia/Jakarta')
+            ->utc()
+            ->format('Y-m-d\TH:i:s.000\Z');
 
-        foreach ($validated['lawyer_ids'] as $lawyerId) {
-            $lawyerInfo = $lawyersMap->get((int) $lawyerId);
-            $fullName   = $lawyerInfo['full_name'] ?? 'Advokat';
-            $shortName  = $lawyerInfo['short_name'] ?? 'Advokat';
+        $payload = array_filter([
+            'start_time'  => $startTimeUtc,
+            'end_time'    => $endTimeUtc,
+            'event_title' => $validated['event_title'],
+            'event_type'  => $validated['event_type'],
+            'case_code'   => $validated['case_code'] ?: null,
+            'location'    => $validated['location'],
+            'description' => $validated['description'] ?: null,
+            'notes'       => $validated['description'] ?: null,
+            'status'      => 'SCHEDULED',
+            'lawyer_ids'  => array_values($validated['lawyer_ids']),
+        ], static fn ($v) => $v !== null && $v !== '');
 
-            $existing[] = [
-                'calendar_id'      => rand(100, 999),
-                'admin_id'         => 1,
-                'lawyer_id'        => (int) $lawyerId,
-                'lawyer_name'      => $fullName,
-                'lawyer_short'     => $shortName,
-                'date'             => $validated['schedule_date'],
-                'event_title'      => $validated['event_title'],
-                'event_type'       => $validated['event_type'],
-                'case_code'        => $caseCode,
-                'sub_info'         => ($caseCode !== '-' ? "{$caseCode} · " : '') . $validated['location'],
-                'start_time_label' => $validated['start_time'],
-                'end_time_label'   => $validated['end_time'],
-                'location'         => $validated['location'],
-                'description'      => $validated['description'] ?: 'Tidak ada catatan tambahan.',
-                'calendar_status'  => 'scheduled',
-            ];
+        try {
+            $response = $this->api->post('/schedules', $payload);
+            $totalSelected = count($validated['lawyer_ids']);
+            return redirect()
+                ->route('admin.jadwal.index')
+                ->with('success', $response['message'] ?? "Jadwal \"{$validated['event_title']}\" berhasil ditambahkan untuk {$totalSelected} lawyer.");
+        } catch (LbhApiException $e) {
+            return back()
+                ->withInput()
+                ->withErrors($e->toValidationErrors())
+                ->with('error', $e->friendlyMessage());
         }
+    }
 
-        session(['admin_custom_schedules' => $existing]);
-
-        $totalSelected = count($validated['lawyer_ids']);
-        return redirect()
-            ->route('admin.jadwal.index')
-            ->with('success', "Jadwal \"{$validated['event_title']}\" berhasil ditambahkan untuk {$totalSelected} lawyer.");
+    protected function normalizeEventType(string $raw): string
+    {
+        $upper = strtoupper(trim($raw));
+        return match ($upper) {
+            'HEARING', 'SIDANG' => 'Sidang',
+            'MEDIATION', 'MEDIASI' => 'Mediasi',
+            'CONSULTATION', 'KONSULTASI' => 'Konsultasi',
+            'INTERNAL_MEETING', 'INTERNAL' => 'Internal',
+            default => in_array($raw, ['Sidang', 'Mediasi', 'Konsultasi', 'Internal'], true) ? $raw : 'Konsultasi',
+        };
     }
 }

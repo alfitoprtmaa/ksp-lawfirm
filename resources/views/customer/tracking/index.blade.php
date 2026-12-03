@@ -85,7 +85,7 @@
                         <p class="page-subtitle">Pantau status dan timeline perkara Anda.</p>
                     </div>
 
-                    @if (count($allBookings) > 1)
+                    @if (count($allBookings) > 1 && $activeCase)
                         <form action="{{ route('customer.tracking.index') }}" method="GET" class="case-selector-form">
                             <div class="select-case-wrap">
                                 <i class='bx bx-folder'></i>
@@ -101,6 +101,13 @@
                     @endif
                 </div>
 
+                @if (!$activeCase)
+                    <div class="card p-4" style="text-align:center;padding:48px 24px;">
+                        <h4 style="margin-bottom:8px;">Belum ada perkara untuk dilacak</h4>
+                        <p class="text-muted text-sm" style="margin-bottom:18px;">Ajukan permohonan konsultasi terlebih dahulu untuk memantau tahapan perkara Anda.</p>
+                        <a href="{{ route('customer.buatkonsultasi.index') }}" class="btn btn-primary" style="text-decoration:none;">Buat Konsultasi Baru</a>
+                    </div>
+                @else
                 <!-- Case Overview Card -->
                 <div class="card case-overview-card mb-4">
                     <div class="case-overview-left">
@@ -139,7 +146,7 @@
                 </div>
 
                 <!-- Tracking Area Card -->
-                <div class="card tracking-main-card p-0">
+                <div class="card tracking-main-card p-0" data-initial-stage="{{ $activeCase['current_stage'] ?? 1 }}">
                     
                     <!-- Stepper Header -->
                     <div class="tracking-header p-4 border-bottom">
@@ -240,7 +247,7 @@
                                 @if (!empty($activeCase['lawyer']))
                                     <div class="lawyer-profile-box border bg-white rounded-lg p-4 d-flex gap-4">
                                         {{-- Tempat asset foto lawyer milikmu --}}
-                                        <img src="{{ asset($activeCase['lawyer']['photo_path'] ?? 'images/lawyer-default.png') }}" alt="{{ $activeCase['lawyer']['full_name'] }}" class="lawyer-img rounded-circle">
+                                        <img src="{{ $activeCase['lawyer']['photo_url'] ?? asset($activeCase['lawyer']['photo_path'] ?? 'images/lawyers/ketut.jpeg') }}" alt="{{ $activeCase['lawyer']['full_name'] }}" class="lawyer-img rounded-circle">
                                         <div class="lawyer-info">
                                             <h4 class="text-xl font-bold mb-1">{{ $activeCase['lawyer']['full_name'] }}</h4>
                                             <p class="text-muted mb-3">{{ $activeCase['lawyer']['specialization'] }}</p>
@@ -345,6 +352,7 @@
 
                     </div>
                 </div>
+                @endif
             </div>
         </main>
     </div>

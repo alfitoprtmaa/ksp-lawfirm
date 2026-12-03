@@ -2,173 +2,238 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\LbhApiException;
+use App\Http\Controllers\Concerns\FetchesPublicApiData;
+use App\Services\LbhApiService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class CustomerTrackingController extends Controller
 {
-    public function index(Request $request)
+    use FetchesPublicApiData;
+
+    public function __construct(protected LbhApiService $api)
     {
-        $customer = session('customer_user', [
-            'customer_id' => 1,
-            'full_name'   => 'Alfito Pratama',
-            'email'       => 'alfito.pratama@email.com',
-        ]);
+    }
 
-        // Simulasi relasi BOOKING + PROBLEM_CATEGORY + LEGAL_FIELD + LAWYER + CASE_EXECUTION sesuai ERD
-        $allBookings = [
-            [
-                'booking_id'           => 666,
-                'registration_number'  => 'KP-2026-001',
-                'customer_id'          => 1,
-                'category_id'          => 1,
-                'category_name'        => 'Sengketa Tanah',
-                'legal_field_id'       => 1,
-                'legal_field_name'     => 'Hukum Perdata',
-                'short_legal_field'    => 'Perdata',
-                'consultation_title'   => 'Sengketa Kepemilikan Tanah dan Sertifikat Tumpang Tindih',
-                'case_summary'         => 'Klien mengalami sengketa kepemilikan tanah dengan pihak lain akibat dugaan tumpang tindih sertifikat. Klien membutuhkan pendampingan hukum untuk memastikan status kepemilikan tanah dan menentukan langkah penyelesaian yang sesuai.',
-                'booking_status'       => 'verified',
-                'booking_status_label' => '',
-                'display_status'       => 'Dalam Proses',
-                'created_date_label'   => '8 Oktober 2026',
-                'submitted_date_label' => '10 Oktober 2026',
-                // Data dari tabel LAWYER
-                'lawyer' => [
-                    'lawyer_id'        => 3,
-                    'full_name'        => 'Adv. Adi Pratama',
-                    'specialization'   => 'Lawyer',
-                    'self_description' => 'Klien mengalami sengketa kepemilikan tanah dengan pihak lain akibat dugaan tumpang tindih sertifikat. Klien membutuhkan pendampingan hukum untuk memastikan status kepemilikan tanah dan menentukan langkah penyelesaian yang sesuai.',
-                    'photo_path'       => 'images/lawyer-adi.png',
-                    'linkedin_url'     => '#',
-                ],
-                // Data dari tabel CASE_EXECUTION (Tahap 3: Proses Perkara)
-                'executions' => [
-                    [
-                        'execution_id'         => 101,
-                        'booking_id'           => 666,
-                        'lawyer_id'            => 3,
-                        'title'                => 'Peninjauan Awal & Pemeriksaan Berkas',
-                        'execution_date'       => '2026-10-20',
-                        'execution_date_short' => '20 Okt 2026',
-                        'execution_date_full'  => '20 Oktober 2026',
-                        'execution_time'       => '19:27',
-                        'short_note'           => 'Lawyer telah ditugaskan untuk menangani perkara dan mulai melakukan peninjauan awal terhadap informasi yang disampaikan klien.',
-                        'desc_box'             => "Lawyer telah ditugaskan untuk menangani perkara dan mulai melakukan peninjauan awal terhadap informasi serta kelengkapan dokumen fisik yang disampaikan oleh klien.\n\nTim advokat telah memeriksa keabsahan surat permohonan, dokumen girik/sertifikat awal, dan menyusun poin-poin klarifikasi hukum awal guna persiapan persidangan dan klarifikasi sengketa tanah.",
-                        'execution_status'     => 'in_progress',
-                        'status_label'         => 'Dalam Proses',
-                        'lawyer_name'          => 'Alfito Spea M/Kom',
-                        'lawyer_initials'      => 'AS',
-                        'lawyer_role'          => 'Litigation Associate',
-                        'attachments'          => [
-                            [
-                                'name' => 'SKK-Draft-Pemberkasan.pdf',
-                                'size' => '1.8 MB',
-                                'url'  => '#',
-                            ],
-                            [
-                                'name' => 'Catatan-Telaah-Advokat.pdf',
-                                'size' => '850 KB',
-                                'url'  => '#',
-                            ],
-                        ],
-                    ],
-                    [
-                        'execution_id'         => 102,
-                        'booking_id'           => 666,
-                        'lawyer_id'            => 3,
-                        'title'                => 'Penyusunan Surat Somasi Pertama',
-                        'execution_date'       => '2026-10-20',
-                        'execution_date_short' => '20 Okt 2026',
-                        'execution_date_full'  => '20 Oktober 2026',
-                        'execution_time'       => '19:27',
-                        'short_note'           => 'Lawyer telah ditugaskan untuk menangani perkara dan mulai melakukan peninjauan awal terhadap informasi yang disampaikan klien.',
-                        'desc_box'             => "Tim hukum telah menyusun draf surat peringatan hukum (somasi) pertama kepada pihak tergugat terkait penguasaan fisik tanah tanpa alas hak yang sah.",
-                        'execution_status'     => 'in_progress',
-                        'status_label'         => 'Dalam Proses',
-                        'lawyer_name'          => 'Alfito Spea M/Kom',
-                        'lawyer_initials'      => 'AS',
-                        'lawyer_role'          => 'Litigation Associate',
-                        'attachments'          => [
-                            [
-                                'name' => 'Draft-Somasi-Pertama.pdf',
-                                'size' => '1.2 MB',
-                                'url'  => '#',
-                            ],
-                        ],
-                    ],
-                    [
-                        'execution_id'         => 103,
-                        'booking_id'           => 666,
-                        'lawyer_id'            => 3,
-                        'title'                => 'Mediasi & Klarifikasi Batas Tanah',
-                        'execution_date'       => '2026-10-20',
-                        'execution_date_short' => '20 Okt 2026',
-                        'execution_date_full'  => '20 Oktober 2026',
-                        'execution_time'       => '19:27',
-                        'short_note'           => 'Lawyer telah ditugaskan untuk menangani perkara dan mulai melakukan peninjauan awal terhadap informasi yang disampaikan klien.',
-                        'desc_box'             => "Pendampingan klien dalam agenda mediasi tingkat kelurahan serta pencocokan batas bidang tanah sesuai buku register tanah.",
-                        'execution_status'     => 'in_progress',
-                        'status_label'         => 'Dalam Proses',
-                        'lawyer_name'          => 'Alfito Spea M/Kom',
-                        'lawyer_initials'      => 'AS',
-                        'lawyer_role'          => 'Litigation Associate',
-                        'attachments'          => [],
-                    ],
-                ],
-                // Data Milestone Tahap 4 (Perkara Selesai)
-                'final_milestones' => [
-                    [
-                        'title'            => 'Peninjauan Dokumen Awal',
-                        'datetime_short'   => '20 Okt 2026, 19:27',
-                        'datetime_full'    => '20 Oktober 2026, 20:27',
-                        'summary'          => 'Lawyer telah meninjau dokumen awal yang diberikan oleh klien dan melakukan analisis awal terhadap informasi yang disampaikan.',
-                        'full_description' => "Pada tahap ini, kami telah meninjau seluruh dokumen awal yang diberikan oleh klien, termasuk sertifikat tanah, surat keterangan, dan dokumen pendukung lainnya. Dari hasil peninjauan awal, ditemukan beberapa hal yang perlu diklarifikasi lebih lanjut untuk memperkuat posisi hukum klien.\n\nKami akan segera menghubungi pihak terkait untuk memperoleh informasi tambahan.",
-                        'attachments'      => [
-                            [
-                                'name' => 'putusan-pengadilan.pdf',
-                                'size' => '248.2 KB',
-                                'url'  => '#',
-                            ],
-                            [
-                                'name' => 'putusan-pengadilan.pdf',
-                                'size' => '248.2 KB',
-                                'url'  => '#',
-                            ],
-                        ],
-                    ],
-                    [
-                        'title'            => 'Verifikasi Berkas Perkara',
-                        'datetime_short'   => '16 Okt 2026, 14:21',
-                        'datetime_full'    => '16 Oktober 2026, 14:21',
-                        'summary'          => 'Lawyer telah melakukan verifikasi terhadap kelengkapan berkas perkara yang diberikan oleh klien.',
-                        'full_description' => 'Seluruh dokumen identitas, warkah tanah, dan surat kuasa khusus telah diverifikasi keabsahannya untuk kebutuhan pendaftaran dan pendampingan hukum.',
-                        'attachments'      => [
-                            [
-                                'name' => 'berita-acara-verifikasi.pdf',
-                                'size' => '310.5 KB',
-                                'url'  => '#',
-                            ],
-                        ],
-                    ],
-                    [
-                        'title'            => 'Koordinasi Penanganan Perkara',
-                        'datetime_short'   => '12 Okt 2026, 10:03',
-                        'datetime_full'    => '12 Oktober 2026, 10:03',
-                        'summary'          => 'Lawyer telah melakukan koordinasi internal untuk menentukan langkah penanganan perkara selanjutnya.',
-                        'full_description' => 'Tim advokat telah menyusun strategi penyelesaian sengketa dan jadwal pendampingan hukum bersama klien.',
-                        'attachments'      => [],
-                    ],
-                ],
-            ],
-        ];
+    public function index(Request $request): View
+    {
+        $customer = session('customer_user', session('user', [
+            'full_name' => 'Klien',
+            'email'     => '',
+        ]));
 
-        $selectedId = $request->query('booking_id');
-        $activeCase = collect($allBookings)->firstWhere('booking_id', (int) $selectedId) ?? $allBookings[0];
+        $rawBookings = $this->api->getData('/bookings/my', ['limit' => 50], true, []);
+        if (!is_array($rawBookings)) {
+            $rawBookings = [];
+        }
+
+        $allBookings = [];
+        foreach ($rawBookings as $b) {
+            if (!is_array($b)) {
+                continue;
+            }
+            $allBookings[] = [
+                'booking_id'          => (string) ($b['id'] ?? ''),
+                'registration_number' => (string) ($b['registration_number'] ?? $b['booking_number'] ?? '-'),
+                'category_name'       => $this->formatSpecializationLabel((string) ($b['case_classification'] ?? 'PERDATA')),
+                'raw'                 => $b,
+            ];
+        }
+
+        $selectedId = (string) $request->query('booking_id', '');
+        $selectedEntry = null;
+        foreach ($allBookings as $entry) {
+            if ($selectedId !== '' && $entry['booking_id'] === $selectedId) {
+                $selectedEntry = $entry;
+                break;
+            }
+        }
+        if ($selectedEntry === null && !empty($allBookings)) {
+            $selectedEntry = $allBookings[0];
+        }
+
+        $activeCase = null;
+        if ($selectedEntry !== null) {
+            $rawBooking = $selectedEntry['raw'];
+            $bookingId = $selectedEntry['booking_id'];
+
+            $tracking = [];
+            try {
+                $trackingRes = $this->api->get("/bookings/{$bookingId}/tracking");
+                $tracking = is_array($trackingRes['data'] ?? null) ? $trackingRes['data'] : [];
+            } catch (LbhApiException) {
+                $tracking = [];
+            }
+
+            $latestUpdateData = null;
+            $caseId = $tracking['case_id'] ?? null;
+            if (!empty($caseId)) {
+                try {
+                    $latestRes = $this->api->get("/cases/{$caseId}/latest-update");
+                    $latestUpdateData = is_array($latestRes['data'] ?? null) ? $latestRes['data'] : null;
+                } catch (LbhApiException) {
+                    $latestUpdateData = null;
+                }
+            }
+
+            $activeCase = $this->buildActiveCaseViewData($rawBooking, $tracking, $latestUpdateData);
+        }
 
         return view('customer.tracking.index', compact(
             'customer',
             'allBookings',
             'activeCase'
         ));
+    }
+
+    protected function buildActiveCaseViewData(array $booking, array $tracking, ?array $latestUpdateData): array
+    {
+        $statusLabels = [
+            'DRAFT'          => 'Draft',
+            'PENDING'        => 'Menunggu Verifikasi Admin',
+            'NEEDS_REVISION' => 'Perlu Revisi Berkas',
+            'APPROVED'       => 'Dalam Proses',
+            'REJECTED'       => 'Ditolak',
+            'CANCELLED'      => 'Dibatalkan',
+            'COMPLETED'      => 'Selesai',
+            'ACTIVE'         => 'Dalam Proses',
+            'IN_PROGRESS'    => 'Dalam Proses',
+            'ON_HOLD'        => 'Ditunda',
+            'CLOSED'         => 'Selesai',
+            'ARCHIVED'       => 'Selesai',
+        ];
+
+        $execStatusLabels = [
+            'PLANNED'     => 'Direncanakan',
+            'IN_PROGRESS' => 'Dalam Proses',
+            'COMPLETED'   => 'Selesai',
+            'POSTPONED'   => 'Ditunda',
+            'CANCELLED'   => 'Dibatalkan',
+        ];
+
+        $rawStatus = strtoupper((string) ($tracking['case_status'] ?? $tracking['status'] ?? $booking['status'] ?? 'PENDING'));
+        $bookingStatus = strtoupper((string) ($tracking['status'] ?? $booking['status'] ?? 'PENDING'));
+        $displayStatus = $statusLabels[$rawStatus] ?? $rawStatus;
+
+        $createdAt = !empty($booking['created_at'])
+            ? Carbon::parse((string) $booking['created_at'])->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d F Y')
+            : '-';
+
+        $assignedLawyer = $tracking['assigned_lawyer'] ?? null;
+        $lawyerData = null;
+        $lawyerNameDefault = 'Tim Advokat KSP';
+
+        if (is_array($assignedLawyer) && !empty($assignedLawyer['full_name'])) {
+            $lawyerNameDefault = (string) $assignedLawyer['full_name'];
+            $specs = is_array($assignedLawyer['specializations'] ?? null)
+                ? array_map(fn ($s) => $this->formatSpecializationLabel((string) $s), $assignedLawyer['specializations'])
+                : [];
+
+            $lawyerData = [
+                'lawyer_id'        => $assignedLawyer['id'] ?? '',
+                'full_name'        => $lawyerNameDefault,
+                'specialization'   => !empty($specs) ? implode(', ', $specs) : 'Advokat',
+                'self_description' => 'Advokat yang ditugaskan menangani perkara Anda di Ketut Surya Putra & Partners.',
+                'photo_url'        => $this->api->assetUrl($assignedLawyer['photo_url'] ?? null, asset('images/lawyers/ketut.jpeg')),
+                'photo_path'       => 'images/lawyers/ketut.jpeg',
+                'linkedin_url'     => $assignedLawyer['linkedin_url'] ?? '#',
+            ];
+        }
+
+        // Map updates from tracking (fallback to latestUpdateData if updates array is empty)
+        $rawUpdates = is_array($tracking['updates'] ?? null) ? $tracking['updates'] : [];
+        if (empty($rawUpdates) && is_array($latestUpdateData['latest_update'] ?? null)) {
+            $rawUpdates = [$latestUpdateData['latest_update']];
+        }
+
+        $executions = [];
+        $finalMilestones = [];
+        $initials = collect(explode(' ', preg_replace('/[^A-Za-z\s]/', '', $lawyerNameDefault)))
+            ->filter()
+            ->take(2)
+            ->map(fn ($w) => strtoupper(substr($w, 0, 1)))
+            ->implode('') ?: 'AD';
+
+        foreach ($rawUpdates as $upd) {
+            if (!is_array($upd)) {
+                continue;
+            }
+            $actionDate = !empty($upd['action_date'])
+                ? Carbon::parse((string) $upd['action_date'])->timezone('Asia/Jakarta')
+                : Carbon::now('Asia/Jakarta');
+
+            $execTime = (string) ($upd['execution_time'] ?? $actionDate->format('H:i'));
+            $execStatus = strtoupper((string) ($upd['execution_status'] ?? 'IN_PROGRESS'));
+            $desc = (string) ($upd['description'] ?? '');
+            $title = (string) ($upd['action_title'] ?? 'Perkembangan Perkara');
+
+            $attachments = [];
+            if (!empty($upd['attachment_url'])) {
+                $attUrl = $this->api->assetUrl((string) $upd['attachment_url'], '#');
+                $attachments[] = [
+                    'name' => basename((string) $upd['attachment_url']),
+                    'size' => 'Lampiran',
+                    'url'  => $attUrl,
+                ];
+            }
+
+            $executions[] = [
+                'execution_id'         => (string) ($upd['id'] ?? ''),
+                'booking_id'           => (string) ($tracking['booking_id'] ?? $booking['id'] ?? ''),
+                'title'                => $title,
+                'execution_date'       => $actionDate->format('Y-m-d'),
+                'execution_date_short' => $actionDate->locale('id')->translatedFormat('d M Y'),
+                'execution_date_full'  => $actionDate->locale('id')->translatedFormat('d F Y'),
+                'execution_time'       => $execTime,
+                'short_note'           => Str::limit($title . ($desc !== '' ? ' — ' . $desc : ''), 160),
+                'desc_box'             => $desc !== '' ? $desc : $title,
+                'execution_status'     => strtolower($execStatus),
+                'status_label'         => $execStatusLabels[$execStatus] ?? $execStatus,
+                'lawyer_name'          => $lawyerNameDefault,
+                'lawyer_initials'      => $initials,
+                'lawyer_role'          => 'Advokat Penanggung Jawab',
+                'attachments'          => $attachments,
+            ];
+
+            $finalMilestones[] = [
+                'title'            => $title,
+                'datetime_short'   => $actionDate->locale('id')->translatedFormat('d M Y') . ', ' . $execTime,
+                'datetime_full'    => $actionDate->locale('id')->translatedFormat('d F Y') . ', ' . $execTime . ' WIB',
+                'summary'          => Str::limit($desc !== '' ? $desc : $title, 180),
+                'full_description' => $desc !== '' ? $desc : $title,
+                'attachments'      => $attachments,
+            ];
+        }
+
+        $categoryName = $this->formatSpecializationLabel((string) ($booking['case_classification'] ?? 'PERDATA'));
+        $legalFieldName = (string) ($tracking['legal_field']['name'] ?? $booking['legal_field']['name'] ?? $tracking['service']['name'] ?? $categoryName);
+        $currentStage = max(1, min(4, (int) ($tracking['stage'] ?? 1)));
+
+        return [
+            'booking_id'            => (string) ($tracking['booking_id'] ?? $booking['id'] ?? ''),
+            'case_id'               => $tracking['case_id'] ?? null,
+            'registration_number'   => (string) ($tracking['registration_number'] ?? $tracking['case_number'] ?? $booking['registration_number'] ?? $booking['booking_number'] ?? '-'),
+            'category_name'         => $categoryName,
+            'legal_field_name'      => $legalFieldName,
+            'short_legal_field'     => $legalFieldName,
+            'consultation_title'    => (string) ($booking['consultation_title'] ?? $booking['topic'] ?? ($latestUpdateData['title'] ?? '-')),
+            'case_summary'          => (string) ($booking['case_summary'] ?? $booking['customer_note'] ?? '-'),
+            'booking_status'        => strtolower($bookingStatus),
+            'booking_status_label'  => $statusLabels[$bookingStatus] ?? $bookingStatus,
+            'display_status'        => $displayStatus,
+            'revision_note'         => (string) ($tracking['revision_note'] ?? $booking['revision_note'] ?? ''),
+            'created_date_label'    => $createdAt,
+            'submitted_date_label'  => $createdAt,
+            'current_stage'         => $currentStage,
+            'stages'                => is_array($tracking['stages'] ?? null) ? $tracking['stages'] : [],
+            'whatsapp_redirect_url' => $tracking['whatsapp_redirect_url'] ?? null,
+            'latest_update'         => $latestUpdateData['latest_update'] ?? null,
+            'lawyer'                => $lawyerData,
+            'executions'            => $executions,
+            'final_milestones'      => $finalMilestones,
+        ];
     }
 }

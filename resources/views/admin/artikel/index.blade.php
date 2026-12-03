@@ -16,7 +16,7 @@
     <!-- SIDEBAR -->
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <img src="{{ asset('images/logo-ksp.png') }}" alt="Logo Kantor Hukum" class="brand-logo">
+            <img src="{{ asset('images/logo.png') }}" alt="Logo Kantor Hukum" class="brand-logo">
             <div class="brand-text">
                 <h1>Lawyer Admin</h1>
                 <span>Sistem Manajemen Advokat</span>
@@ -44,7 +44,7 @@
                 </button>
                 <ul class="submenu">
                     <li><a href="{{ route('admin.konsultasionline.index') }}">Konsultasi Online</a></li>
-                    <li><a href="#">Jadwal Konsultasi</a></li>
+                    <li><a href="{{ route('admin.jadwal.index') }}">Jadwal Konsultasi</a></li>
                 </ul>
             </div>
 
@@ -151,6 +151,13 @@
                 </div>
             @endif
 
+            @if(session('error') || !empty($apiError))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') ?? $apiError }}</span>
+                </div>
+            @endif
+
             <!-- 4 METRIC CARDS -->
             <section class="metrics-grid-4">
                 <div class="metric-card">
@@ -242,7 +249,7 @@
                             </tr>
                         </thead>
                         <tbody id="articlesTableBody">
-                            @foreach($articles as $idx => $article)
+                            @forelse($articles as $idx => $article)
                                 @php
                                     $statusClass = match($article['status']) {
                                         'Dipublikasikan' => 'status-published',
@@ -283,13 +290,14 @@
                                                 <i class='bx bx-show'></i>
                                             </button>
 
-                                            <a href="{{ route('admin.artikel.create') }}" class="btn-icon-action" title="Edit Artikel">
+                                            <a href="{{ route('admin.artikel.edit', $article['article_id']) }}" class="btn-icon-action" title="Edit Artikel">
                                                 <i class='bx bx-pencil'></i>
                                             </a>
 
                                             <form action="{{ route('admin.artikel.destroy', $article['article_id']) }}"
                                                   method="POST"
-                                                  onsubmit="return confirm('Hapus artikel &quot;{{ $article['title'] }}&quot;?')">
+                                                  class="delete-article-form"
+                                                  data-confirm="Hapus artikel &quot;{{ $article['title'] }}&quot;?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn-icon-delete" title="Hapus Artikel">
@@ -299,7 +307,13 @@
                                         </div>
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" style="text-align:center; padding: 28px; color: #667085;">
+                                        Belum ada artikel kegiatan terdaftar.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>

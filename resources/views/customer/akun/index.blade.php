@@ -44,6 +44,12 @@
 
             <div class="sidebar-footer">
                 <a href="{{ route('customer.akun.index') }}" class="settings-link active-link"><i class='bx bx-cog'></i> Pengaturan akun</a>
+                <form action="{{ route('customer.logout') }}" method="POST" style="margin-top:8px;">
+                    @csrf
+                    <button type="submit" class="settings-link" style="background:none;border:none;cursor:pointer;width:100%;text-align:left;padding:0;color:#dc2626;">
+                        <i class='bx bx-log-out'></i> Keluar
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -96,25 +102,46 @@
                     </div>
                 @endif
 
+                @if (session('error_profile') || session('error_password'))
+                    <div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:12px 16px; border-radius:8px; font-size:13px; margin-bottom:20px;">
+                        {{ session('error_profile') ?? session('error_password') }}
+                    </div>
+                @endif
+
                 <!-- Profile Header Card -->
                 <div class="card profile-header-card mb-4 rounded-lg bg-white border">
                     <div class="d-flex align-center gap-4">
-                        <div class="avatar-lg bg-light-gray text-dark font-semibold">
-                            {{ strtoupper(substr($customer['full_name'] ?? 'A', 0, 1)) }}
+                        <div class="avatar-lg bg-light-gray text-dark font-semibold" style="overflow:hidden;">
+                            @if (!empty($avatarUrl))
+                                <img src="{{ $avatarUrl }}" alt="{{ $customer['full_name'] ?? 'Avatar' }}" style="width:100%;height:100%;object-fit:cover;">
+                            @else
+                                {{ strtoupper(substr($customer['full_name'] ?? 'A', 0, 1)) }}
+                            @endif
                         </div>
                         <div>
-                            <h3 class="text-xl font-bold text-dark m-0 mb-1">{{ $customer['full_name'] ?? 'Alfito Pratama' }}</h3>
+                            <h3 class="text-xl font-bold text-dark m-0 mb-1">{{ $customer['full_name'] ?? 'Klien' }}</h3>
                             <p class="text-sm text-muted m-0">Klien</p>
                         </div>
                     </div>
 
-                    <form action="{{ route('customer.akun.updateAvatar') }}" method="POST" enctype="multipart/form-data" id="avatarUploadForm">
-                        @csrf
-                        <input type="file" name="avatar" id="avatarFileInput" accept="image/*" hidden onchange="document.getElementById('avatarUploadForm').submit()">
-                        <button type="button" class="btn btn-light-outline d-flex align-center gap-2" onclick="document.getElementById('avatarFileInput').click()">
-                            <i class='bx bx-camera text-lg'></i> Ubah Foto
-                        </button>
-                    </form>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <form action="{{ route('customer.akun.updateAvatar') }}" method="POST" enctype="multipart/form-data" id="avatarUploadForm">
+                            @csrf
+                            <input type="file" name="avatar" id="avatarFileInput" accept="image/*" hidden onchange="document.getElementById('avatarUploadForm').submit()">
+                            <button type="button" class="btn btn-light-outline d-flex align-center gap-2" onclick="document.getElementById('avatarFileInput').click()">
+                                <i class='bx bx-camera text-lg'></i> Ubah Foto
+                            </button>
+                        </form>
+                        @if (!empty($avatarUrl))
+                            <form action="{{ route('customer.akun.deleteAvatar') }}" method="POST">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-light-outline d-flex align-center gap-2" style="color:#dc2626;border-color:#fecaca;">
+                                    <i class='bx bx-trash text-lg'></i> Hapus
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
 
                 <!-- Settings Grid Layout -->
@@ -144,15 +171,23 @@
 
                             <div class="form-group mb-3">
                                 <label class="form-label text-dark font-medium">Email</label>
-                                <input type="email" name="email" class="form-control" value="{{ old('email', $customer['email'] ?? '') }}" required>
-                                @error('email')
+                                <input type="email" name="email" class="form-control" value="{{ old('email', $customer['email'] ?? '') }}" readonly>
+                            </div>
+
+                            <div class="form-group mb-3">
+                                <label class="form-label text-dark font-medium">Nomor Telpon</label>
+                                <input type="text" name="phone" class="form-control" value="{{ old('phone', $latestBookingPhone ?? '') }}">
+                                @error('phone')
                                     <span style="color:#dc2626; font-size:12px; margin-top:4px;">{{ $message }}</span>
                                 @enderror
                             </div>
 
                             <div class="form-group mb-4">
-                                <label class="form-label text-dark font-medium">Nomor Telpon</label>
-                                <input type="text" name="phone" class="form-control" value="{{ old('phone', $latestBookingPhone ?? '') }}">
+                                <label class="form-label text-dark font-medium">Alamat</label>
+                                <textarea name="address" rows="2" class="form-control">{{ old('address', $customer['address'] ?? '') }}</textarea>
+                                @error('address')
+                                    <span style="color:#dc2626; font-size:12px; margin-top:4px;">{{ $message }}</span>
+                                @enderror
                             </div>
                             
                             <div class="pt-2">

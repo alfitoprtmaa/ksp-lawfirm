@@ -54,9 +54,9 @@
                     <i class='bx bx-chevron-down chevron'></i>
                 </button>
                 <ul class="submenu">
-                    <li><a href="#">Data Advokat</a></li>
-                    <li><a href="#">Data Role</a></li>
-                    <li><a href="#">Data Pengguna</a></li>
+                    <li><a href="{{ route('admin.advokat.index') }}">Data Advokat</a></li>
+                    <li><a href="{{ route('admin.role.index') }}">Data Role</a></li>
+                    <li><a href="{{ route('admin.klien.index') }}">Data Klien</a></li>
                 </ul>
             </div>
 
@@ -69,13 +69,13 @@
                     <i class='bx bx-chevron-down chevron'></i>
                 </button>
                 <ul class="submenu">
-                    <li><a href="#">Data Layanan</a></li>
-                    <li><a href="#">Data Artikel Kegiatan</a></li>
-                    <li><a href="#">Data FAQ</a></li>
+                    <li><a href="{{ route('admin.layanan.index') }}">Data Layanan</a></li>
+                    <li><a href="{{ route('admin.artikel.index') }}">Data Artikel Kegiatan</a></li>
+                    <li><a href="{{ route('admin.faq.index') }}">Data FAQ</a></li>
                 </ul>
             </div>
 
-            <a href="#" class="nav-item">
+            <a href="{{ route('admin.referensi.index') }}" class="nav-item">
                 <i class='bx bx-book-open nav-icon'></i>
                 <span>Kelola Pusat Referensi</span>
             </a>
@@ -165,8 +165,14 @@
                 <p>{{ $case['applicant_name'] }} &bull; {{ $case['category_name'] }} &bull; Dibuka {{ $case['created_at'] }}</p>
             </section>
 
+            @if (session('error') || $errors->any())
+                <div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:13px;">
+                    <i class='bx bx-error-circle'></i> {{ session('error') ?? $errors->first() }}
+                </div>
+            @endif
+
             <!-- SELEKSI SYSTEM & STATUS PANEL -->
-            <form action="{{ route('admin.perkara.tugaskan', $case['case_code']) }}" method="POST" id="assignLawyerForm">
+            <form action="{{ route('admin.perkara.tugaskan', $case['booking_id']) }}" method="POST" id="assignLawyerForm">
                 @csrf
                 <input type="hidden" name="selected_lawyer_id" id="selectedLawyerIdInput" value="">
 
@@ -254,7 +260,7 @@
                 </p>
 
                 <div class="bottom-nav-actions">
-                    <a href="{{ route('admin.perkara.show', $case['case_code']) }}" class="btn-outline-maroon">
+                    <a href="{{ route('admin.perkara.show', $case['booking_id']) }}" class="btn-outline-maroon">
                         Kembali ke pemeriksaan
                     </a>
                     <button type="submit" class="btn-approve-disabled" id="btnApproveAssignment" disabled>

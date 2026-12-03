@@ -95,6 +95,16 @@
                         <i class='bx bx-check-circle'></i> {{ session('success') }}
                     </div>
                 @endif
+                @if (session('error'))
+                    <div role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px;">
+                        <i class='bx bx-error-circle'></i> {{ session('error') }}
+                    </div>
+                @endif
+                @if ($errors->any())
+                    <div role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px;">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
 
                 <!-- Main Card untuk Tabel -->
                 <div class="card p-0 bg-white border-none rounded-lg shadow-sm">
@@ -176,14 +186,23 @@
                             Menampilkan <span class="font-semibold text-dark">1-{{ count($bookings) }}</span> dari <span class="font-semibold text-dark">{{ $totalBookings }}</span> perkara
                         </div>
                         <div class="pagination-controls">
-                            <button class="btn-page btn-page-nav text-muted" disabled><i class='bx bx-chevron-left'></i> Sebelumnya</button>
-                            <button class="btn-page active">1</button>
-                            <button class="btn-page">2</button>
-                            <button class="btn-page">3</button>
-                            <button class="btn-page">4</button>
-                            <span class="page-dots text-muted">...</span>
-                            <button class="btn-page">5</button>
-                            <button class="btn-page btn-page-nav text-dark">Selanjutnya <i class='bx bx-chevron-right'></i></button>
+                            @php
+                                $currPage = $currentPage ?? 1;
+                                $maxPages = $totalPages ?? 1;
+                            @endphp
+                            @if ($currPage > 1)
+                                <a href="{{ route('customer.perkaralama.index', ['page' => $currPage - 1]) }}" class="btn-page btn-page-nav text-dark" style="text-decoration:none;"><i class='bx bx-chevron-left'></i> Sebelumnya</a>
+                            @else
+                                <button class="btn-page btn-page-nav text-muted" disabled><i class='bx bx-chevron-left'></i> Sebelumnya</button>
+                            @endif
+                            @for ($p = 1; $p <= $maxPages; $p++)
+                                <a href="{{ route('customer.perkaralama.index', ['page' => $p]) }}" class="btn-page {{ $p === $currPage ? 'active' : '' }}" style="text-decoration:none;">{{ $p }}</a>
+                            @endfor
+                            @if ($currPage < $maxPages)
+                                <a href="{{ route('customer.perkaralama.index', ['page' => $currPage + 1]) }}" class="btn-page btn-page-nav text-dark" style="text-decoration:none;">Selanjutnya <i class='bx bx-chevron-right'></i></a>
+                            @else
+                                <button class="btn-page btn-page-nav text-muted" disabled>Selanjutnya <i class='bx bx-chevron-right'></i></button>
+                            @endif
                         </div>
                     </div>
 
@@ -311,12 +330,28 @@
                         </div>
                     </div>
 
+                    {{-- Banner Catatan Revisi & Aksi Kirim Ulang / Lanjutkan Draft --}}
+                    <div id="modalRevisionBox" class="hidden" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:12px 16px;border-radius:8px;margin-bottom:14px;font-size:13px;">
+                        <div style="font-weight:600;margin-bottom:4px;"><i class='bx bx-error'></i> Catatan Revisi Admin:</div>
+                        <div id="modalRevisionNote" style="margin-bottom:10px;">-</div>
+                        <form id="resubmitBookingForm" action="" method="POST">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="btn-submit-doc">Ajukan Ulang Revisi</button>
+                        </form>
+                    </div>
+                    <div id="modalDraftBox" class="hidden" style="margin-bottom:14px;">
+                        <a id="continueDraftLink" href="#" class="btn-submit-doc" style="display:inline-block;text-decoration:none;">Lanjutkan Pengisian Draft</a>
+                    </div>
+
                     {{-- Form Upload Dokumen Tambahan (Khusus Mode Edit) --}}
                     <form id="uploadDocumentForm" action="" method="POST" enctype="multipart/form-data" class="upload-doc-box hidden">
                         @csrf
+                        <input type="hidden" name="case_id" id="uploadCaseIdInput" value="">
+                        <input type="hidden" name="target_type" id="uploadTargetTypeInput" value="booking">
                         <div class="upload-form-grid">
                             <input type="text" name="document_name" class="upload-input" placeholder="Nama dokumen (misal: Bukti_Transfer.pdf)" required>
-                            <input type="file" name="document_file" class="upload-file-input" accept=".pdf,.png,.jpg,.jpeg" required>
+                            <input type="file" name="document_file" class="upload-file-input" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required>
                             <button type="submit" class="btn-submit-doc">Unggah</button>
                         </div>
                     </form>

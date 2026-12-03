@@ -78,6 +78,13 @@
                     <i class='bx bx-cog'></i>
                     <span>Pengaturan akun</span>
                 </a>
+                <form action="{{ route('lawyer.logout') }}" method="POST" style="margin-top:6px;">
+                    @csrf
+                    <button type="submit" class="nav-item" style="background:none;border:none;cursor:pointer;width:100%;text-align:left;color:#dc2626;">
+                        <i class='bx bx-log-out'></i>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -103,7 +110,7 @@
                     </button>
                     <div class="user-profile">
                         <div class="avatar">
-                            <img src="{{ asset($lawyer['photo_path'] ?? 'images/lawyer-default.png') }}" alt="{{ $lawyer['full_name'] }}">
+                            <img src="{{ $lawyer['photo_url'] ?? asset($lawyer['photo_path'] ?? 'images/lawyers/ketut.jpeg') }}" alt="{{ $lawyer['full_name'] }}">
                         </div>
                         <div class="user-info">
                             <span class="user-name">{{ $lawyer['full_name'] }}</span>
@@ -120,6 +127,12 @@
                     <div class="alert alert-success">
                         <i class='bx bx-check-circle'></i>
                         <span>{{ session('success') }}</span>
+                    </div>
+                @endif
+                @if (session('error'))
+                    <div class="alert alert-danger">
+                        <i class='bx bx-error-circle'></i>
+                        <span>{{ session('error') }}</span>
                     </div>
                 @endif
 
@@ -193,7 +206,7 @@
                     </table>
 
                     <div class="table-pagination">
-                        <p>Menampilkan 1–{{ $cases->count() }} dari 12 perkara</p>
+                        <p>Menampilkan 1–{{ $cases->count() }} dari {{ $cases->count() }} perkara</p>
                         <div class="pagination-controls">
                             <button type="button" class="page-btn"><i class='bx bx-chevron-left'></i></button>
                             <button type="button" class="page-btn active">1</button>

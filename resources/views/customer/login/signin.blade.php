@@ -47,12 +47,24 @@
                     <!-- Garis Pemisah -->
                     <div class="divider">OR</div>
 
+                    @if (session('error'))
+                        <div class="error-banner" role="alert" style="color:#b91c1c;background:#fee2e2;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:13px;">
+                            {{ session('error') }}
+                        </div>
+                    @endif
+                    @if ($errors->any())
+                        <div class="error-banner" role="alert" style="color:#b91c1c;background:#fee2e2;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:13px;">
+                            {{ $errors->first() }}
+                        </div>
+                    @endif
+
                     <!-- Form Input -->
-                    <form action="#" method="POST">
-                        
+                    <form action="{{ route('customer.login.submit') }}" method="POST">
+                        @csrf
+
                         <div class="input-group">
                             <label for="email">Email address</label>
-                            <input type="email" id="email" name="email" placeholder="Example@gmail.com">
+                            <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="Example@gmail.com" required>
                         </div>
 
                         <div class="input-group">
@@ -61,7 +73,7 @@
                                 <a href="#" class="forgot-link">Forgot Password?</a>
                             </div>
                             <div class="input-wrapper">
-                                <input type="password" id="password" name="password" placeholder="Enter your password">
+                                <input type="password" id="password" name="password" placeholder="Enter your password" required>
                                 <button type="button" class="eye-icon">
                                     <i class="fa-regular fa-eye-slash"></i>
                                 </button>

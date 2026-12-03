@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Kontak – Ketut Surya Putra &amp; Partners</title>
     <meta name="description" content="Hubungi Ketut Surya Putra & Partners melalui WhatsApp, email, pertemuan online, atau kunjungan langsung.">
     <link rel="icon" href="{{ asset('images/logo.png') }}">
@@ -17,7 +18,7 @@
     <link rel="stylesheet" href="{{ asset('css/about.css') }}">
     <link rel="stylesheet" href="{{ asset('css/contact.css') }}">
 </head>
-<body class="page-inner" data-whatsapp="{{ $whatsapp }}">
+<body class="page-inner" data-whatsapp="{{ $whatsapp }}" data-consultation-url="{{ route('consultations.store') }}">
 
 {{-- ================= NAVBAR ================= --}}
 <header class="nav" id="nav">
@@ -99,7 +100,6 @@
             </div>
         </div>
     </section>
-</main>
 
 {{-- ================= CONTACT ================= --}}
 <section class="contact" id="kontak">
@@ -115,8 +115,8 @@
             </a>
         </div>
         <div class="contact__links">
-            <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>0819-1904-4044</strong><span>↗</span></a>
-            <a href="mailto:ketutsuryaputraandpartners@gmail.com"><small>Email</small><strong>ketutsuryaputraandpartners@gmail.com</strong><span>↗</span></a>
+            <a href="tel:+{{ $whatsapp }}"><small>Telephone</small><strong>{{ $companyPhone ?? '0819-1904-4044' }}</strong><span>↗</span></a>
+            <a href="mailto:{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}"><small>Email</small><strong>{{ $companyEmail ?? 'ketutsuryaputraandpartners@gmail.com' }}</strong><span>↗</span></a>
         </div>
     </div>
 </section>
@@ -133,6 +133,7 @@
         <h3 id="bookingTitle">Booking Konsultasi</h3>
         <p class="muted small">Isi data berikut, pesan akan dikirim ke WhatsApp tim kami.</p>
         <div class="field"><label for="bkName">Nama</label><input id="bkName" type="text" placeholder="Nama lengkap"></div>
+        <div class="field"><label for="bkContact">Email / No. WhatsApp</label><input id="bkContact" type="text" placeholder="08xxxxxxxxxx atau email@contoh.com"></div>
         <div class="field">
             <label for="bkTopic">Bidang hukum</label>
             <select id="bkTopic">
@@ -166,17 +167,21 @@
         window.addEventListener('scroll', onScroll, { passive: true });
         onScroll();
 
-        toggle.addEventListener('click', function () {
-            var open = nav.classList.toggle('is-open');
-            toggle.setAttribute('aria-expanded', open);
-        });
+        if (toggle && nav) {
+            toggle.addEventListener('click', function () {
+                var open = nav.classList.toggle('is-open');
+                toggle.setAttribute('aria-expanded', open);
+            });
+        }
         $$('#navLinks a').forEach(function (a) {
             a.addEventListener('click', function () {
-                nav.classList.remove('is-open');
-                toggle.setAttribute('aria-expanded', 'false');
+                if (nav) nav.classList.remove('is-open');
+                if (toggle) toggle.setAttribute('aria-expanded', 'false');
             });
         });
-        toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        if (toTop) {
+            toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        }
 
         var links = $$('#navLinks a');
         if ('IntersectionObserver' in window) {
@@ -189,8 +194,11 @@
                 });
             }, { rootMargin: '-45% 0px -50% 0px' });
             links.forEach(function (a) {
-                var t = $(a.getAttribute('href'));
-                if (t) io.observe(t);
+                var href = a.getAttribute('href') || '';
+                if (href.charAt(0) === '#' && href.length > 1) {
+                    var t = $(href);
+                    if (t) io.observe(t);
+                }
             });
         }
 
@@ -219,27 +227,31 @@
 
         /* ---------- Carousel tim: tombol + drag ---------- */
         var track = $('#teamTrack');
-        function step() { var c = $('.card', track); return c ? c.offsetWidth + 20 : 300; }
-        $('#teamPrev').addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: 'smooth' }); });
-        $('#teamNext').addEventListener('click', function () { track.scrollBy({ left: step(), behavior: 'smooth' }); });
+        var teamPrev = $('#teamPrev');
+        var teamNext = $('#teamNext');
+        if (track) {
+            function step() { var c = $('.card', track); return c ? c.offsetWidth + 20 : 300; }
+            if (teamPrev) teamPrev.addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: 'smooth' }); });
+            if (teamNext) teamNext.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: 'smooth' }); });
 
-        var down = false, startX = 0, startLeft = 0, moved = false;
-        track.addEventListener('pointerdown', function (e) {
-            if (e.pointerType === 'touch') return; // touch pakai scroll native
-            down = true; moved = false; startX = e.clientX; startLeft = track.scrollLeft;
-        });
-        window.addEventListener('pointermove', function (e) {
-            if (!down) return;
-            var dx = e.clientX - startX;
-            if (Math.abs(dx) > 5) { moved = true; track.classList.add('is-dragging'); }
-            track.scrollLeft = startLeft - dx;
-        });
-        window.addEventListener('pointerup', function () {
-            down = false; track.classList.remove('is-dragging');
-        });
-        track.addEventListener('click', function (e) {
-            if (moved) { e.preventDefault(); moved = false; }
-        }, true);
+            var down = false, startX = 0, startLeft = 0, moved = false;
+            track.addEventListener('pointerdown', function (e) {
+                if (e.pointerType === 'touch') return; // touch pakai scroll native
+                down = true; moved = false; startX = e.clientX; startLeft = track.scrollLeft;
+            });
+            window.addEventListener('pointermove', function (e) {
+                if (!down) return;
+                var dx = e.clientX - startX;
+                if (Math.abs(dx) > 5) { moved = true; track.classList.add('is-dragging'); }
+                track.scrollLeft = startLeft - dx;
+            });
+            window.addEventListener('pointerup', function () {
+                down = false; track.classList.remove('is-dragging');
+            });
+            track.addEventListener('click', function (e) {
+                if (moved) { e.preventDefault(); moved = false; }
+            }, true);
+        }
 
         /* ---------- Modal booking -> WhatsApp ---------- */
         var modal = $('#bookingModal'), lastFocus = null;
@@ -279,5 +291,6 @@
         });
     })();
 </script>
+<script src="{{ asset('js/landing.js') }}"></script>
 </body>
 </html>

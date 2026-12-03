@@ -127,7 +127,7 @@
             <div class="page-header">
                 <div>
                     <h2>Kelola Pusat Referensi</h2>
-                    <p>Data contoh — kategori mengikuti perkara pada Case ID yang sama.</p>
+                    <p>Kelola dokumen peraturan, putusan pengadilan, dan referensi hukum perkara.</p>
                 </div>
                 <button type="button" class="btn-maroon" id="btnOpenAddDocModal">
                     <i class='bx bx-plus'></i>
@@ -139,6 +139,13 @@
                 <div class="alert-success">
                     <i class='bx bx-check-circle'></i>
                     <span>{{ session('success') }}</span>
+                </div>
+            @endif
+
+            @if(session('error') || !empty($apiError))
+                <div class="alert-error">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') ?? $apiError }}</span>
                 </div>
             @endif
 
@@ -240,7 +247,7 @@
                             </tr>
                         </thead>
                         <tbody id="refTableBody">
-                            @foreach($references as $ref)
+                            @forelse($references as $ref)
                                 @php
                                     $isPublic = $ref['status'] === 'Publik';
                                 @endphp
@@ -276,6 +283,12 @@
                                     </td>
                                     <td class="col-action text-right">
                                         <div class="action-buttons">
+                                            <a href="{{ route('admin.referensi.download', $ref['reference_id']) }}"
+                                               class="btn-icon-action"
+                                               title="Unduh Dokumen">
+                                                <i class='bx bx-download'></i>
+                                            </a>
+
                                             <button
                                                 type="button"
                                                 class="btn-icon-action btn-preview-ref"
@@ -296,7 +309,8 @@
 
                                             <form action="{{ route('admin.referensi.destroy', $ref['reference_id']) }}"
                                                   method="POST"
-                                                  onsubmit="return confirm('Hapus dokumen &quot;{{ $ref['title'] }}&quot;?')">
+                                                  class="delete-ref-form"
+                                                  data-confirm="Hapus dokumen &quot;{{ $ref['title'] }}&quot;?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn-icon-delete" title="Hapus Dokumen">
@@ -306,7 +320,13 @@
                                         </div>
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="7" style="text-align:center; padding: 28px; color: #667085;">
+                                        Belum ada dokumen referensi terdaftar.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -369,9 +389,10 @@
                 <!-- Case ID & Kategori Perkara (otomatis) -->
                 <div class="form-row-2">
                     <div class="form-group">
-                        <label for="add_case_code">Case ID *</label>
+                        <label for="add_case_code">Case ID (opsional)</label>
                         <div class="select-wrapper">
-                            <select id="add_case_code" name="case_code" class="form-control" required>
+                            <select id="add_case_code" name="case_code" class="form-control">
+                                <option value="" data-category="Umum" data-lawyer="">Tanpa Case ID (Referensi Umum)</option>
                                 @foreach($caseMap as $code => $info)
                                     <option value="{{ $code }}"
                                             data-category="{{ $info['category'] }}"
@@ -390,9 +411,9 @@
                         <input
                             type="text"
                             id="add_case_category"
-                            class="form-control input-readonly"
-                            value="Pidana"
-                            readonly
+                            name="category"
+                            class="form-control"
+                            value="Umum"
                         >
                     </div>
                 </div>
@@ -503,7 +524,11 @@
                 <p id="prevDocDesc">-</p>
             </div>
         </div>
-        <div class="modal-footer">
+        <div class="modal-footer modal-footer-between">
+            <a href="#" id="prevDocDownloadLink" class="btn-cancel" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;">
+                <i class='bx bx-download'></i>
+                <span>Unduh Dokumen</span>
+            </a>
             <button type="button" class="btn-maroon" data-close-modal="previewDocModal">Tutup</button>
         </div>
     </div>
@@ -533,9 +558,10 @@
 
                 <div class="form-row-2">
                     <div class="form-group">
-                        <label for="edit_case_code">Case ID *</label>
+                        <label for="edit_case_code">Case ID (opsional)</label>
                         <div class="select-wrapper">
-                            <select id="edit_case_code" name="case_code" class="form-control" required>
+                            <select id="edit_case_code" name="case_code" class="form-control">
+                                <option value="" data-category="Umum">Tanpa Case ID (Referensi Umum)</option>
                                 @foreach($caseMap as $code => $info)
                                     <option value="{{ $code }}" data-category="{{ $info['category'] }}">{{ $code }}</option>
                                 @endforeach
@@ -546,7 +572,7 @@
 
                     <div class="form-group">
                         <label for="edit_case_category">Kategori perkara</label>
-                        <input type="text" id="edit_case_category" class="form-control input-readonly" readonly>
+                        <input type="text" id="edit_case_category" name="category" class="form-control">
                     </div>
                 </div>
 

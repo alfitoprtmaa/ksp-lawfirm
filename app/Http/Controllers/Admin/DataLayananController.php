@@ -2,136 +2,69 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\LbhApiException;
 use App\Http\Controllers\Controller;
+use App\Services\LbhApiService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
+use Illuminate\View\View;
 
 class DataLayananController extends Controller
 {
-    private function getDefaultPracticingAreas(): array
+    public function __construct(protected LbhApiService $api)
     {
-        return [
-            [
-                'legal_field_id' => 1,
-                'order'          => 1,
-                'field_name'     => 'Bankruptcy and Insolvency',
-                'description'    => 'Pendampingan hukum kepailitan, penundaan kewajiban pembayaran utang (PKPU), dan restrukturisasi aset perusahaan.',
-                'status'         => 'Aktif',
-            ],
-            [
-                'legal_field_id' => 2,
-                'order'          => 2,
-                'field_name'     => 'Civil Litigation and Dispute Resolution',
-                'description'    => 'Penyelesaian sengketa perdata, wanprestasi, perbuatan melawan hukum, serta mediasi di dalam dan luar pengadilan.',
-                'status'         => 'Aktif',
-            ],
-            [
-                'legal_field_id' => 3,
-                'order'          => 3,
-                'field_name'     => 'Criminal Defense Litigation',
-                'description'    => 'Pembelaan dan pendampingan hukum pada tingkat penyelidikan, penyidikan, hingga persidangan perkara pidana.',
-                'status'         => 'Aktif',
-            ],
-            [
-                'legal_field_id' => 4,
-                'order'          => 4,
-                'field_name'     => 'Administrative Litigation and Dispute Resolution',
-                'description'    => 'Penanganan sengketa tata usaha negara (PTUN) terkait keputusan pejabat administrasi pemerintahan.',
-                'status'         => 'Aktif',
-            ],
-            [
-                'legal_field_id' => 5,
-                'order'          => 5,
-                'field_name'     => 'Medical and Healthcare',
-                'description'    => 'Konsultasi regulasi fasilitas kesehatan, sengketa medis, serta perlindungan hukum tenaga kesehatan.',
-                'status'         => 'Aktif',
-            ],
-            [
-                'legal_field_id' => 6,
-                'order'          => 6,
-                'field_name'     => 'Employment and Industrial Relations',
-                'description'    => 'Penyusunan peraturan perusahaan, perjanjian kerja, dan penyelesaian perselisihan hubungan industrial.',
-                'status'         => 'Aktif',
-            ],
-            [
-                'legal_field_id' => 7,
-                'order'          => 7,
-                'field_name'     => 'Real Estate and Property Law',
-                'description'    => 'Uji tuntas legalitas tanah, peralihan hak atas tanah, dan penyelesaian sengketa properti.',
-                'status'         => 'Nonaktif',
-            ],
-        ];
     }
 
-    private function getDefaultLegalServices(): array
+    /**
+     * Halaman Data Layanan (GET /admin/layanan) -> GET /legal-fields & GET /services
+     */
+    public function index(): View
     {
-        return [
-            [
-                'category_id'   => 1,
-                'order'         => 1,
-                'category_name' => 'Dispute Resolution',
-                'description'   => 'Layanan negosiasi, mediasi, dan arbitrase untuk menyelesaikan konflik bisnis maupun perdata secara efisien.',
-                'status'        => 'Aktif',
-            ],
-            [
-                'category_id'   => 2,
-                'order'         => 2,
-                'category_name' => 'Litigation',
-                'description'   => 'Pendampingan dan perwakilan hukum penuh di seluruh tingkat peradilan (PN, PT, MA, hingga MK).',
-                'status'        => 'Aktif',
-            ],
-            [
-                'category_id'   => 3,
-                'order'         => 3,
-                'category_name' => 'Intellectual Property',
-                'description'   => 'Pendaftaran, perlindungan, serta penegakan hukum merek, hak cipta, paten, dan desain industri.',
-                'status'        => 'Aktif',
-            ],
-            [
-                'category_id'   => 4,
-                'order'         => 4,
-                'category_name' => 'Corporate, Commercial & Compliance',
-                'description'   => 'Pendirian badan usaha, penyusunan kontrak komersial, merger & akuisisi, serta kepatuhan regulasi.',
-                'status'        => 'Aktif',
-            ],
-            [
-                'category_id'   => 5,
-                'order'         => 5,
-                'category_name' => 'Retainer & General Counsel Service',
-                'description'   => 'Layanan konsultasi hukum berkelanjutan sebagai penasihat hukum tetap bagi perusahaan.',
-                'status'        => 'Aktif',
-            ],
-        ];
-    }
+        $admin = $this->resolveAdminProfile();
+        $apiError = null;
+        $practicingAreas = [];
+        $legalServices = [];
 
-    private function getPracticingAreasSession(): array
-    {
-        if (!session()->has('admin_practicing_areas')) {
-            session(['admin_practicing_areas' => $this->getDefaultPracticingAreas()]);
+        try {
+            $paResp = $this->api->get('/legal-fields', ['includeInactive' => 'true']);
+            $rawPa = is_array($paResp['data'] ?? null) ? $paResp['data'] : [];
+
+            foreach ($rawPa as $idx => $item) {
+                $practicingAreas[] = [
+                    'legal_field_id' => (string) ($item['id'] ?? ''),
+                    'order' => (int) ($item['order_index'] ?? ($idx + 1)),
+                    'field_name' => (string) ($item['name'] ?? ''),
+                    'description' => (string) ($item['description'] ?? ''),
+                    'status' => ($item['is_active'] ?? true) ? 'Aktif' : 'Nonaktif',
+                ];
+            }
+        } catch (LbhApiException $e) {
+            $apiError = $e->friendlyMessage();
         }
-        return session('admin_practicing_areas');
-    }
 
-    private function getLegalServicesSession(): array
-    {
-        if (!session()->has('admin_legal_services')) {
-            session(['admin_legal_services' => $this->getDefaultLegalServices()]);
+        try {
+            $lsResp = $this->api->get('/services', ['includeInactive' => 'true']);
+            $rawLs = is_array($lsResp['data'] ?? null) ? $lsResp['data'] : [];
+
+            foreach ($rawLs as $idx => $item) {
+                $legalServices[] = [
+                    'category_id' => (string) ($item['id'] ?? ''),
+                    'order' => (int) ($item['order_index'] ?? ($idx + 1)),
+                    'category_name' => (string) ($item['name'] ?? ''),
+                    'category' => (string) ($item['category'] ?? 'LITIGASI'),
+                    'description' => (string) ($item['description'] ?? ''),
+                    'status' => ($item['is_active'] ?? true) ? 'Aktif' : 'Nonaktif',
+                ];
+            }
+        } catch (LbhApiException $e) {
+            $apiError = $apiError ?? $e->friendlyMessage();
         }
-        return session('admin_legal_services');
-    }
 
-    public function index()
-    {
-        $admin = [
-            'admin_id'  => 1,
-            'full_name' => 'Admin',
-            'initial'   => 'A',
-        ];
+        usort($practicingAreas, fn ($a, $b) => $a['order'] <=> $b['order']);
+        usort($legalServices, fn ($a, $b) => $a['order'] <=> $b['order']);
 
-        $practicingAreas = $this->getPracticingAreasSession();
-        $legalServices   = $this->getLegalServicesSession();
-
-        // Total sesuai badge angka di judul masing-masing kartu (17 & 5)
-        $paTotalCount = max(17, count($practicingAreas));
+        $paTotalCount = count($practicingAreas);
         $lsTotalCount = count($legalServices);
 
         return view('admin.layanan.index', compact(
@@ -139,145 +72,193 @@ class DataLayananController extends Controller
             'practicingAreas',
             'legalServices',
             'paTotalCount',
-            'lsTotalCount'
+            'lsTotalCount',
+            'apiError'
         ));
     }
 
-    // ==================== PRACTICING AREA CRUD ====================
-    public function storePracticingArea(Request $request)
+    /**
+     * Tambah Practicing Area -> POST /legal-fields
+     */
+    public function storePracticingArea(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'field_name'  => ['required', 'string', 'max:255'],
-            'order'       => ['nullable', 'integer', 'min:1'],
-            'status'      => ['required', 'string', 'in:Aktif,Nonaktif'],
-            'description' => ['nullable', 'string'],
+            'field_name' => 'required|string|min:2|max:150',
+            'order' => 'nullable|integer|min:0',
+            'status' => 'required|in:Aktif,Nonaktif',
+            'description' => 'nullable|string|max:2000',
+        ], [
+            'field_name.required' => 'Nama Practicing Area wajib diisi.',
+            'field_name.min' => 'Nama Practicing Area minimal 2 karakter.',
         ]);
 
-        $list = $this->getPracticingAreasSession();
-        $nextOrder = $validated['order'] ?? (count($list) + 1);
-
-        $list[] = [
-            'legal_field_id' => rand(100, 999),
-            'order'          => (int) $nextOrder,
-            'field_name'     => $validated['field_name'],
-            'description'    => $validated['description'] ?? '',
-            'status'         => $validated['status'],
+        $payload = [
+            'name' => trim($validated['field_name']),
+            'order_index' => (int) ($validated['order'] ?? 0),
+            'is_active' => $validated['status'] === 'Aktif',
         ];
 
-        usort($list, fn($a, $b) => $a['order'] <=> $b['order']);
-        session(['admin_practicing_areas' => $list]);
-
-        return redirect()
-            ->route('admin.layanan.index')
-            ->with('success', "Practicing Area \"{$validated['field_name']}\" berhasil ditambahkan.");
-    }
-
-    public function updatePracticingArea(Request $request, int $id)
-    {
-        $validated = $request->validate([
-            'field_name'  => ['required', 'string', 'max:255'],
-            'order'       => ['required', 'integer', 'min:1'],
-            'status'      => ['required', 'string', 'in:Aktif,Nonaktif'],
-            'description' => ['nullable', 'string'],
-        ]);
-
-        $list = $this->getPracticingAreasSession();
-        foreach ($list as &$item) {
-            if ($item['legal_field_id'] === $id) {
-                $item['field_name']  = $validated['field_name'];
-                $item['order']       = (int) $validated['order'];
-                $item['status']      = $validated['status'];
-                $item['description'] = $validated['description'] ?? '';
-                break;
-            }
+        if (!empty(trim((string) ($validated['description'] ?? '')))) {
+            $payload['description'] = trim((string) $validated['description']);
         }
-        unset($item);
 
-        usort($list, fn($a, $b) => $a['order'] <=> $b['order']);
-        session(['admin_practicing_areas' => $list]);
+        try {
+            $this->api->post('/legal-fields', $payload);
 
-        return redirect()
-            ->route('admin.layanan.index')
-            ->with('success', "Practicing Area \"{$validated['field_name']}\" berhasil diperbarui.");
+            return redirect()->route('admin.layanan.index')
+                ->with('success', 'Practicing Area "' . $validated['field_name'] . '" berhasil ditambahkan.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
     }
 
-    public function destroyPracticingArea(int $id)
-    {
-        $list = $this->getPracticingAreasSession();
-        $list = array_values(array_filter($list, fn($item) => $item['legal_field_id'] !== $id));
-        session(['admin_practicing_areas' => $list]);
-
-        return redirect()
-            ->route('admin.layanan.index')
-            ->with('success', 'Practicing Area berhasil dihapus.');
-    }
-
-    // ==================== LEGAL SERVICE CRUD ====================
-    public function storeLegalService(Request $request)
+    /**
+     * Edit Practicing Area -> PUT /legal-fields/:id
+     */
+    public function updatePracticingArea(Request $request, string $id): RedirectResponse
     {
         $validated = $request->validate([
-            'category_name' => ['required', 'string', 'max:255'],
-            'order'         => ['nullable', 'integer', 'min:1'],
-            'status'        => ['required', 'string', 'in:Aktif,Nonaktif'],
-            'description'   => ['nullable', 'string'],
+            'field_name' => 'required|string|min:2|max:150',
+            'order' => 'required|integer|min:0',
+            'status' => 'required|in:Aktif,Nonaktif',
+            'description' => 'nullable|string|max:2000',
         ]);
 
-        $list = $this->getLegalServicesSession();
-        $nextOrder = $validated['order'] ?? (count($list) + 1);
-
-        $list[] = [
-            'category_id'   => rand(100, 999),
-            'order'         => (int) $nextOrder,
-            'category_name' => $validated['category_name'],
-            'description'   => $validated['description'] ?? '',
-            'status'        => $validated['status'],
+        $payload = [
+            'name' => trim($validated['field_name']),
+            'order_index' => (int) $validated['order'],
+            'is_active' => $validated['status'] === 'Aktif',
+            'description' => trim((string) ($validated['description'] ?? '')),
         ];
 
-        usort($list, fn($a, $b) => $a['order'] <=> $b['order']);
-        session(['admin_legal_services' => $list]);
+        try {
+            $this->api->put("/legal-fields/{$id}", $payload);
 
-        return redirect()
-            ->route('admin.layanan.index')
-            ->with('success', "Legal Service \"{$validated['category_name']}\" berhasil ditambahkan.");
+            return redirect()->route('admin.layanan.index')
+                ->with('success', 'Practicing Area "' . $validated['field_name'] . '" berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
     }
 
-    public function updateLegalService(Request $request, int $id)
+    /**
+     * Hapus Practicing Area -> DELETE /legal-fields/:id
+     */
+    public function destroyPracticingArea(string $id): RedirectResponse
+    {
+        try {
+            $this->api->delete("/legal-fields/{$id}");
+
+            return redirect()->route('admin.layanan.index')
+                ->with('success', 'Practicing Area berhasil dihapus.');
+        } catch (LbhApiException $e) {
+            return back()->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * Tambah Legal Service -> POST /services
+     */
+    public function storeLegalService(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'category_name' => ['required', 'string', 'max:255'],
-            'order'         => ['required', 'integer', 'min:1'],
-            'status'        => ['required', 'string', 'in:Aktif,Nonaktif'],
-            'description'   => ['nullable', 'string'],
+            'category_name' => 'required|string|min:3|max:150',
+            'category' => 'nullable|string|min:2|max:80',
+            'order' => 'nullable|integer|min:0',
+            'status' => 'required|in:Aktif,Nonaktif',
+            'description' => 'nullable|string|max:2000',
+        ], [
+            'category_name.required' => 'Nama Legal Service wajib diisi.',
+            'category_name.min' => 'Nama Legal Service minimal 3 karakter.',
         ]);
 
-        $list = $this->getLegalServicesSession();
-        foreach ($list as &$item) {
-            if ($item['category_id'] === $id) {
-                $item['category_name'] = $validated['category_name'];
-                $item['order']         = (int) $validated['order'];
-                $item['status']        = $validated['status'];
-                $item['description']   = $validated['description'] ?? '';
-                break;
-            }
+        $name = trim($validated['category_name']);
+        $desc = trim((string) ($validated['description'] ?? ''));
+        if (mb_strlen($desc) < 10) {
+            $desc = 'Layanan hukum ' . $name . ' oleh tim advokat Kantor Hukum KSP.';
         }
-        unset($item);
 
-        usort($list, fn($a, $b) => $a['order'] <=> $b['order']);
-        session(['admin_legal_services' => $list]);
+        $payload = [
+            'name' => $name,
+            'description' => $desc,
+            'category' => !empty($validated['category']) ? trim($validated['category']) : 'LITIGASI',
+            'order_index' => (int) ($validated['order'] ?? 0),
+            'is_active' => $validated['status'] === 'Aktif',
+        ];
 
-        return redirect()
-            ->route('admin.layanan.index')
-            ->with('success', "Legal Service \"{$validated['category_name']}\" berhasil diperbarui.");
+        try {
+            $this->api->post('/services', $payload);
+
+            return redirect()->route('admin.layanan.index')
+                ->with('success', 'Legal Service "' . $name . '" berhasil ditambahkan.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
     }
 
-    public function destroyLegalService(int $id)
+    /**
+     * Edit Legal Service -> PUT /services/:id
+     */
+    public function updateLegalService(Request $request, string $id): RedirectResponse
     {
-        $list = $this->getLegalServicesSession();
-        $list = array_values(array_filter($list, fn($item) => $item['category_id'] !== $id));
-        session(['admin_legal_services' => $list]);
+        $validated = $request->validate([
+            'category_name' => 'required|string|min:3|max:150',
+            'category' => 'nullable|string|min:2|max:80',
+            'order' => 'required|integer|min:0',
+            'status' => 'required|in:Aktif,Nonaktif',
+            'description' => 'nullable|string|max:2000',
+        ]);
 
-        return redirect()
-            ->route('admin.layanan.index')
-            ->with('success', 'Legal Service berhasil dihapus.');
+        $name = trim($validated['category_name']);
+        $desc = trim((string) ($validated['description'] ?? ''));
+        if (mb_strlen($desc) < 10) {
+            $desc = 'Layanan hukum ' . $name . ' oleh tim advokat Kantor Hukum KSP.';
+        }
+
+        $payload = [
+            'name' => $name,
+            'description' => $desc,
+            'order_index' => (int) $validated['order'],
+            'is_active' => $validated['status'] === 'Aktif',
+        ];
+
+        if (!empty($validated['category'])) {
+            $payload['category'] = trim($validated['category']);
+        }
+
+        try {
+            $this->api->put("/services/{$id}", $payload);
+
+            return redirect()->route('admin.layanan.index')
+                ->with('success', 'Legal Service "' . $name . '" berhasil diperbarui.');
+        } catch (LbhApiException $e) {
+            return back()->withInput()->withErrors($e->toValidationErrors())->with('error', $e->friendlyMessage());
+        }
+    }
+
+    /**
+     * Hapus Legal Service -> DELETE /services/:id
+     */
+    public function destroyLegalService(string $id): RedirectResponse
+    {
+        try {
+            $this->api->delete("/services/{$id}");
+
+            return redirect()->route('admin.layanan.index')
+                ->with('success', 'Legal Service berhasil dihapus.');
+        } catch (LbhApiException $e) {
+            return back()->with('error', $e->friendlyMessage());
+        }
+    }
+
+    private function resolveAdminProfile(): array
+    {
+        $sessionUser = Session::get('admin_user') ?? Session::get('user') ?? [];
+        $fullName = (string) ($sessionUser['full_name'] ?? 'Admin Utama');
+
+        return [
+            'full_name' => $fullName,
+            'initial' => strtoupper(substr(trim($fullName), 0, 1)) ?: 'A',
+        ];
     }
 }

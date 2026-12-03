@@ -72,6 +72,13 @@
                     <i class='bx bx-cog'></i>
                     <span>Pengaturan akun</span>
                 </a>
+                <form action="{{ route('lawyer.logout') }}" method="POST" style="margin-top:6px;">
+                    @csrf
+                    <button type="submit" class="nav-item" style="background:none;border:none;cursor:pointer;width:100%;text-align:left;color:#dc2626;">
+                        <i class='bx bx-log-out'></i>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -99,7 +106,7 @@
                     </button>
                     <div class="user-profile">
                         <div class="avatar">
-                            <img src="{{ asset($lawyer['photo_path'] ?? 'images/lawyer-default.png') }}" alt="{{ $lawyer['full_name'] }}">
+                            <img src="{{ $lawyer['photo_url'] ?? asset($lawyer['photo_path'] ?? 'images/lawyers/ketut.jpeg') }}" alt="{{ $lawyer['full_name'] }}">
                         </div>
                         <div class="user-info">
                             <span class="user-name">{{ $lawyer['full_name'] }}</span>
@@ -116,6 +123,13 @@
                     <div class="alert alert-success">
                         <i class='bx bx-check-circle'></i>
                         <span>{{ session('success') }}</span>
+                    </div>
+                @endif
+
+                @if (session('error'))
+                    <div class="alert alert-danger">
+                        <i class='bx bx-error-circle'></i>
+                        <span>{{ session('error') }}</span>
                     </div>
                 @endif
 
@@ -265,12 +279,36 @@
                                             {{ $exec['desc_box'] }}
                                         </div>
                                     @endif
+
+                                    @if (!empty($exec['attachment_url']))
+                                        <div style="margin-top:8px;">
+                                            <a href="{{ $exec['attachment_url'] }}" target="_blank" rel="noopener" class="btn-detail-outline" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:12px;">
+                                                <i class='bx bx-paperclip'></i> {{ $exec['attachment_file'] ?? 'Unduh Lampiran' }}
+                                            </a>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         @empty
                             <p class="empty-timeline">Belum ada catatan perkembangan untuk perkara ini.</p>
                         @endforelse
                     </div>
+                </div>
+
+                <!-- Card 3b: Unggah Resume Perkara -->
+                <div class="detail-card">
+                    <div class="card-title-with-icon" style="margin-bottom:12px;">
+                        <i class='bx bx-file'></i>
+                        <h3>Resume Perkara</h3>
+                    </div>
+                    <form action="{{ route('lawyer.kelolaperkara.resume.store', $case['booking_id']) }}" method="POST" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                        @csrf
+                        <input type="file" name="file" accept=".pdf,.doc,.docx" required style="flex:1;min-width:220px;">
+                        <input type="text" name="description" placeholder="Catatan ringkas resume (opsional)" style="flex:1;min-width:220px;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;">
+                        <button type="submit" class="btn-blue-primary">
+                            <i class='bx bx-upload'></i> Unggah Resume
+                        </button>
+                    </form>
                 </div>
 
                 <!-- Card 4: Aksi Lanjutan (Khusus Perkara Dikerjakan) -->
@@ -333,7 +371,7 @@
                         <div class="form-row-2">
                             <div class="form-group">
                                 <label for="execution_date">Tanggal Pelaksanaan <span class="req">*</span></label>
-                                <input type="date" id="execution_date" name="execution_date" value="2026-10-24" required>
+                                <input type="date" id="execution_date" name="execution_date" value="{{ date('Y-m-d') }}" required>
                             </div>
                             <div class="form-group">
                                 <label for="execution_time">Waktu Pelaksanaan (WIB) <span class="req">*</span></label>

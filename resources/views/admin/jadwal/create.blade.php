@@ -37,21 +37,12 @@
                 <span>Kelola Jadwal</span>
             </a>
 
-            <div class="nav-group">
-                <button type="button" class="nav-item has-dropdown">
-                    <div class="nav-label">
-                        <i class='bx bx-video nav-icon'></i>
-                        <span>Kelola Konsultasi</span>
-                    </div>
-                    <i class='bx bx-chevron-down chevron'></i>
-                </button>
-                <ul class="submenu">
-                    <li><a href="#">Konsultasi Online</a></li>
-                    <li><a href="#">Jadwal Konsultasi</a></li>
-                </ul>
-            </div>
+            <a href="{{ route('admin.konsultasionline.index') }}" class="nav-item">
+                <i class='bx bx-video nav-icon'></i>
+                <span>Kelola Konsultasi</span>
+            </a>
 
-            <a href="#" class="nav-item">
+            <a href="{{ route('admin.perkara.index') }}" class="nav-item">
                 <i class='bx bx-folder nav-icon'></i>
                 <span>Konsultasi Perkara</span>
             </a>
@@ -65,9 +56,9 @@
                     <i class='bx bx-chevron-down chevron'></i>
                 </button>
                 <ul class="submenu">
-                    <li><a href="#">Data Advokat</a></li>
-                    <li><a href="#">Data Role</a></li>
-                    <li><a href="#">Data Pengguna</a></li>
+                    <li><a href="{{ route('admin.advokat.index') }}">Data Advokat</a></li>
+                    <li><a href="{{ route('admin.role.index') }}">Data Role</a></li>
+                    <li><a href="{{ route('admin.klien.index') }}">Data Klien</a></li>
                 </ul>
             </div>
 
@@ -80,13 +71,13 @@
                     <i class='bx bx-chevron-down chevron'></i>
                 </button>
                 <ul class="submenu">
-                    <li><a href="#">Data Layanan</a></li>
-                    <li><a href="#">Data Artikel Kegiatan</a></li>
-                    <li><a href="#">Data FAQ</a></li>
+                    <li><a href="{{ route('admin.layanan.index') }}">Data Layanan</a></li>
+                    <li><a href="{{ route('admin.artikel.index') }}">Data Artikel Kegiatan</a></li>
+                    <li><a href="{{ route('admin.faq.index') }}">Data FAQ</a></li>
                 </ul>
             </div>
 
-            <a href="#" class="nav-item">
+            <a href="{{ route('admin.referensi.index') }}" class="nav-item">
                 <i class='bx bx-book-open nav-icon'></i>
                 <span>Kelola Pusat Referensi</span>
             </a>
@@ -148,10 +139,10 @@
                 </a>
             </div>
 
-            @if ($errors->any())
+            @if ($errors->any() || session('error'))
                 <div class="alert-error">
                     <i class='bx bx-error-circle'></i>
-                    <span>{{ $errors->first() }}</span>
+                    <span>{{ session('error') ?? $errors->first() }}</span>
                 </div>
             @endif
 
@@ -172,7 +163,7 @@
                                 id="event_title"
                                 name="event_title"
                                 class="form-control"
-                                value="{{ old('event_title', 'Sidang pemeriksaan saksi') }}"
+                                value="{{ old('event_title', '') }}"
                                 placeholder="Masukkan judul agenda jadwal"
                                 required
                             >
@@ -183,10 +174,10 @@
                                 <label for="event_type">Kategori *</label>
                                 <div class="select-wrapper">
                                     <select id="event_type" name="event_type" class="form-control" required>
-                                        <option value="Sidang" selected>Sidang</option>
-                                        <option value="Konsultasi">Konsultasi</option>
-                                        <option value="Mediasi">Mediasi</option>
-                                        <option value="Internal">Internal</option>
+                                        <option value="Sidang" {{ old('event_type', 'Sidang') === 'Sidang' ? 'selected' : '' }}>Sidang</option>
+                                        <option value="Konsultasi" {{ old('event_type') === 'Konsultasi' ? 'selected' : '' }}>Konsultasi</option>
+                                        <option value="Mediasi" {{ old('event_type') === 'Mediasi' ? 'selected' : '' }}>Mediasi</option>
+                                        <option value="Internal" {{ old('event_type') === 'Internal' ? 'selected' : '' }}>Internal</option>
                                     </select>
                                     <i class='bx bx-chevron-down'></i>
                                 </div>
@@ -198,8 +189,8 @@
                                     <select id="case_code" name="case_code" class="form-control">
                                         <option value="">Tanpa perkara</option>
                                         @foreach($bookings as $booking)
-                                            <option value="{{ $booking['case_code'] }}" {{ $booking['case_code'] === 'CASE-001' ? 'selected' : '' }}>
-                                                {{ $booking['case_code'] }}
+                                            <option value="{{ $booking['case_code'] }}" {{ old('case_code') === $booking['case_code'] ? 'selected' : '' }}>
+                                                {{ $booking['case_code'] }} — {{ $booking['consultation_title'] }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -216,7 +207,7 @@
                                     id="schedule_date"
                                     name="schedule_date"
                                     class="form-control"
-                                    value="{{ old('schedule_date', '2026-10-21') }}"
+                                    value="{{ old('schedule_date', $todayDate ?? date('Y-m-d')) }}"
                                     required
                                 >
                             </div>
@@ -247,7 +238,7 @@
                                 </div>
                             </div>
                         </div>
-                        <p class="timezone-hint">Zona waktu: WITA (UTC+8)</p>
+                        <p class="timezone-hint">Zona waktu: WIB (UTC+7)</p>
 
                         <div class="form-group">
                             <label for="location">Lokasi / tautan pertemuan *</label>
@@ -256,8 +247,8 @@
                                 id="location"
                                 name="location"
                                 class="form-control"
-                                value="{{ old('location', 'Pengadilan Negeri Denpasar') }}"
-                                placeholder="Contoh: Pengadilan Negeri Denpasar atau tautan meeting"
+                                value="{{ old('location', '') }}"
+                                placeholder="Contoh: Pengadilan Negeri atau tautan meeting"
                                 required
                             >
                         </div>
@@ -270,7 +261,7 @@
                                 rows="3"
                                 class="form-control"
                                 placeholder="Tambahkan catatan agenda..."
-                            >{{ old('description', 'Bawa dokumen pendukung dan salinan bukti perkara.') }}</textarea>
+                            >{{ old('description', '') }}</textarea>
                         </div>
                     </div>
 
@@ -294,9 +285,10 @@
                         </div>
 
                         <div class="lawyer-checklist" id="lawyerChecklist">
+                            @php $oldLawyers = (array) old('lawyer_ids', []); @endphp
                             @foreach($lawyers as $index => $lawyer)
                                 @php
-                                    $isChecked = in_array($lawyer['lawyer_id'], [1, 2]);
+                                    $isChecked = in_array($lawyer['lawyer_id'], $oldLawyers, true);
                                 @endphp
                                 <label class="lawyer-option-card {{ $isChecked ? 'selected' : '' }}"
                                        data-search="{{ strtolower($lawyer['full_name'] . ' ' . $lawyer['specialization']) }}">
@@ -312,7 +304,7 @@
                                     </span>
 
                                     <img
-                                        src="{{ asset($lawyer['photo_path']) }}"
+                                        src="{{ $lawyer['photo_url'] ?? asset($lawyer['photo_path']) }}"
                                         alt="{{ $lawyer['full_name'] }}"
                                         class="lawyer-avatar"
                                         onerror="this.src='https://ui-avatars.com/api/?name={{ urlencode($lawyer['short_name']) }}&background=6B2130&color=fff'"

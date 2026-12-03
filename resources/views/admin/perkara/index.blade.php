@@ -142,6 +142,12 @@
                     <span>{{ session('success') }}</span>
                 </div>
             @endif
+            @if(session('error'))
+                <div class="alert-error" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:8px;margin-bottom:16px;">
+                    <i class='bx bx-error-circle'></i>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
 
             <!-- 4 SUMMARY CARDS -->
             <section class="summary-grid-4">
@@ -252,7 +258,7 @@
                                         <span class="status-pill {{ $statusClass }}">{{ $item['booking_status'] }}</span>
                                     </td>
                                     <td class="text-right">
-                                        <a href="{{ route('admin.perkara.show', $item['case_code']) }}" class="action-detail-link">
+                                        <a href="{{ route('admin.perkara.show', $item['booking_id']) }}" class="action-detail-link">
                                             Detail
                                         </a>
                                     </td>

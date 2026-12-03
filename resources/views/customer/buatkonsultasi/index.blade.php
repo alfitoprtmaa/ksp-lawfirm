@@ -88,6 +88,23 @@
                     </div>
                 @endif
 
+                @if (session('error'))
+                    <div role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px;">
+                        <i class='bx bx-error-circle'></i> {{ session('error') }}
+                    </div>
+                @endif
+
+                @if ($errors->any())
+                    <div role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px;">
+                        <strong>Mohon periksa kembali data berikut:</strong>
+                        <ul style="margin:6px 0 0 18px;padding:0;">
+                            @foreach ($errors->all() as $err)
+                                <li>{{ $err }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 <div class="grid-layout">
                     <!-- LEFT COLUMN (Form & Wizard Area) -->
                     <div class="left-wizard-wrapper">
@@ -127,8 +144,14 @@
                         </div>
 
                         <!-- FORM AREA -->
-                        <form action="{{ route('customer.buatkonsultasi.store') }}" method="POST" enctype="multipart/form-data" id="consultationForm">
+                        <form action="{{ !empty($draftId) ? route('customer.buatkonsultasi.updateDraft', ['bookingId' => $draftId]) : route('customer.buatkonsultasi.store') }}" method="POST" enctype="multipart/form-data" id="consultationForm">
                             @csrf
+                            @if (!empty($draftId))
+                                @method('PATCH')
+                            @endif
+                            <input type="hidden" name="is_draft" id="isDraftInput" value="0">
+                            <input type="hidden" name="draft_id" id="draftIdInput" value="{{ $draftId ?? '' }}">
+                            <input type="hidden" name="stage" id="wizardStageInput" value="4">
 
                             <!-- ==========================================
                                  TAHAP 1: INFORMASI DASAR
@@ -142,6 +165,7 @@
                                     <input type="text" id="applicant_name" name="applicant_name" class="form-control"
                                            value="{{ old('applicant_name', $draft['applicant_name'] ?? '') }}"
                                            placeholder="Masukkan nama lengkap sesuai KTP">
+                                    @error('applicant_name')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                 </div>
 
                                 <div class="form-group">
@@ -149,6 +173,7 @@
                                     <input type="text" id="nik" name="nik" maxlength="16" class="form-control"
                                            value="{{ old('nik', $draft['nik'] ?? '') }}"
                                            placeholder="Masukkan 16 digit NIK">
+                                    @error('nik')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                 </div>
 
                                 <div class="form-group">
@@ -156,6 +181,7 @@
                                     <input type="text" id="phone" name="phone" class="form-control"
                                            value="{{ old('phone', $draft['phone'] ?? '') }}"
                                            placeholder="Masukkan nomor telepon / WhatsApp">
+                                    @error('phone')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                 </div>
 
                                 <div class="form-group">
@@ -163,12 +189,14 @@
                                     <input type="email" id="email" name="email" class="form-control"
                                            value="{{ old('email', $draft['email'] ?? '') }}"
                                            placeholder="Masukkan alamat email">
+                                    @error('email')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                 </div>
 
                                 <div class="form-group">
                                     <label for="address" class="form-label">Alamat</label>
                                     <textarea id="address" name="address" rows="3" class="form-control"
                                               placeholder="Masukkan alamat lengkap">{{ old('address', $draft['address'] ?? '') }}</textarea>
+                                    @error('address')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                 </div>
 
                                 <div class="form-group">
@@ -217,6 +245,7 @@
                                                 </option>
                                             @endforeach
                                         </select>
+                                        @error('category_id')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                     </div>
 
                                     <div class="form-group half-width">
@@ -231,14 +260,63 @@
                                                 </option>
                                             @endforeach
                                         </select>
+                                        @error('legal_field_id')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                     </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group half-width">
+                                        <label for="service_id" class="form-label">Layanan Hukum</label>
+                                        <select id="service_id" name="service_id" class="form-control">
+                                            <option value="">Pilih layanan hukum</option>
+                                            @foreach ($services as $svc)
+                                                <option value="{{ $svc['id'] }}"
+                                                    {{ old('service_id', $draft['service_id'] ?? ($services[0]['id'] ?? '')) == $svc['id'] ? 'selected' : '' }}>
+                                                    {{ $svc['name'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @error('service_id')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
+                                    </div>
+
+                                    <div class="form-group half-width">
+                                        <label for="consultation_method" class="form-label">Metode Konsultasi</label>
+                                        <select id="consultation_method" name="consultation_method" class="form-control">
+                                            <option value="ONLINE" {{ old('consultation_method', $draft['consultation_method'] ?? 'ONLINE') === 'ONLINE' ? 'selected' : '' }}>Online (Google Meet)</option>
+                                            <option value="OFFLINE" {{ old('consultation_method', $draft['consultation_method'] ?? '') === 'OFFLINE' ? 'selected' : '' }}>Offline (Tatap Muka Kantor)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="schedule_id" class="form-label">Jadwal Konsultasi Tersedia</label>
+                                    <select id="schedule_id" name="schedule_id" class="form-control">
+                                        <option value="">Pilih slot jadwal tersedia</option>
+                                        @forelse ($schedules as $sch)
+                                            <option value="{{ $sch['id'] }}"
+                                                {{ old('schedule_id', $draft['schedule_id'] ?? '') == $sch['id'] ? 'selected' : '' }}>
+                                                {{ $sch['label'] }} ({{ $sch['location'] }})
+                                            </option>
+                                        @empty
+                                            <option value="" disabled>Belum ada slot jadwal tersedia saat ini (Anda tetap dapat Simpan Draft)</option>
+                                        @endforelse
+                                    </select>
+                                    @error('schedule_id')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="defendant_name" class="form-label">Pihak Lawan / Tergugat (Opsional)</label>
+                                    <input type="text" id="defendant_name" name="defendant_name" class="form-control"
+                                           value="{{ old('defendant_name', $draft['defendant_name'] ?? '') }}"
+                                           placeholder="Nama pihak lawan / tergugat jika ada">
                                 </div>
 
                                 <div class="form-group">
                                     <label for="consultation_title" class="form-label">Judul Perkara</label>
                                     <input type="text" id="consultation_title" name="consultation_title" class="form-control"
                                            value="{{ old('consultation_title', $draft['consultation_title'] ?? '') }}"
-                                           placeholder="Masukkan judul perkara Anda">
+                                           placeholder="Masukkan judul perkara Anda (minimal 10 karakter)">
+                                    @error('consultation_title')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                 </div>
 
                                 <div class="form-group">
@@ -246,6 +324,7 @@
                                     <textarea id="case_summary" name="case_summary" rows="5" maxlength="500" class="form-control"
                                               placeholder="Ceritakan kronologi dan detail perkara Anda">{{ old('case_summary', $draft['case_summary'] ?? '') }}</textarea>
                                     <div class="char-count" id="summaryCharCount">0/500</div>
+                                    @error('case_summary')<span style="color:#dc2626;font-size:12px;">{{ $message }}</span>@enderror
                                 </div>
 
                                 <div class="form-actions">
@@ -465,7 +544,7 @@
                                     <p>Anda dapat menghubungi tim pendamping perkara melalui WhatsApp.</p>
                                 </div>
                             </div>
-                            <button type="button" class="btn btn-whatsapp"><i class='bx bxl-whatsapp'></i> Chat via WhatsApp <i class='bx bx-chevron-right'></i></button>
+                            <a href="https://wa.me/{{ $whatsapp ?? '6281919044044' }}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="text-decoration:none;"><i class='bx bxl-whatsapp'></i> Chat via WhatsApp <i class='bx bx-chevron-right'></i></a>
                         </div>
                     </div>
                 </div>
